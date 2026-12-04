@@ -112,6 +112,58 @@
 		
 }
 
+#auth_message {
+	position: absolute;
+	top: 4%;
+	left: 5%;
+	width: 90%;
+	min-height: 8%;
+	color: #ffffff;
+	text-align: center;
+	font-size: clamp(14px, 2.5vh, 20px);
+}
+
+#auth_message.error {
+	color: #ff9b8f;
+}
+
+#loginScreen.register-mode #login_text {
+	top: 0;
+	font-size: clamp(22px, 4vh, 32px);
+}
+
+#loginScreen.register-mode #auth_message {
+	top: 10%;
+}
+
+#loginScreen.register-mode .register_input {
+	left: 10%;
+	width: 80%;
+	height: 12%;
+	font-size: clamp(16px, 2.6vh, 22px);
+}
+
+#loginScreen.register-mode #login_input { top: 13%; }
+#loginScreen.register-mode #name_input { top: 27%; }
+#loginScreen.register-mode #password_input { top: 41%; }
+#loginScreen.register-mode #confirm_password_input { top: 55%; }
+
+#register_button,
+#backToLogin_button {
+	position: absolute;
+	left: 10%;
+	width: 80%;
+	height: 12%;
+	border: none;
+	background: transparent;
+	color: #ffffff;
+	font-size: clamp(16px, 2.6vh, 22px);
+	cursor: pointer;
+}
+
+#register_button { top: 70%; }
+#backToLogin_button { top: 84%; }
+
 
 #login_button:hover {
     background-color: rgba(100,100,100,1); /* Темнее при наведении */
@@ -126,15 +178,20 @@
 	bottom:0px;
 	z-index: 100;
 	-webkit-transition: height 1s ease;
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	padding: 0 5% 8px;
+	gap: 8px;
 
 }
 
 #lobby_Table_Container {
     position: relative;
-    top: 0;
-    left: 5%;
-    width: 90%;
-    height: 80%;
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+    box-sizing: border-box;
     background-color: rgba(255, 255, 255, 1);
     z-index: 101;
     overflow: auto; /* Добавляет прокрутку при переполнении */
@@ -181,14 +238,37 @@ tr:hover {
 
 
 #connectRoom_Button {
-	position: absolute;
-	width: 90%;
-	height: 10%;
-	bottom: 7.5%;
-	left: 5%;
-	background-color: transparent; 
-	border: none;
+	position: static;
+	flex: 0 0 44px;
+	width: 100%;
+	height: 44px;
+	background-color: rgba(32,32,32,.94);
+	border: 1px solid rgba(202,194,136,.7);
+	border-radius: 8px;
 	color: rgba(255, 255, 255, 1); /* Белый цвет текста */
 	font-weight: bold; /* Жирный текст */
 	font-size: 22px; /* Увеличение размера текста */
 }
+
+#lobby-actions {
+	display: flex;
+	gap: 10px;
+	flex: 0 0 42px;
+}
+
+#lobby-actions button {
+	flex: 1;
+	min-width: 0;
+	color: #f4ead2;
+	border: 1px solid rgba(202,194,136,.7);
+	border-radius: 8px;
+	background: rgba(32,32,32,.94);
+	font-size: clamp(14px, 2.3vh, 19px);
+	cursor: pointer;
+}
+
+.roomDialogMessage { min-height: 1.2em; margin: 8px 0; color: #f4ead2; }
+.roomSearchResults { display: grid; gap: 8px; }
+.roomSearchResult { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.14); }
+.roomSearchResult span { min-width: 0; }
+.roomDialog select { box-sizing: border-box; width: 100%; min-height: 40px; padding: 8px 10px; }

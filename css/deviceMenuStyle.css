@@ -1,0 +1,209 @@
+#deviceTopBar {
+    position: fixed;
+    z-index: 2000;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    height: 50px;
+    box-sizing: border-box;
+    padding: 0 12px 0 18px;
+    color: #f4ead2;
+    font: 500 14px/1.2 system-ui, sans-serif;
+    border-bottom: 1px solid rgba(226,193,132,.35);
+    background: rgba(24,27,31,.97);
+    box-shadow: 0 3px 12px rgba(0,0,0,.3);
+}
+#deviceTopBar.visible { display: flex; }
+#topBarPopoverBackdrop { position: fixed; z-index: 1999; inset: 0; background: transparent; }
+#topBarPopoverBackdrop[hidden] { display: none; }
+.deviceTopBarStatus {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 650;
+}
+.questTopBar { position: relative; flex: 0 0 auto; }
+.questTopBar[hidden] { display: none; }
+#questTopBarButton, #gloryTopBarButton {
+    min-height: 34px;
+    padding: 6px 12px;
+    color: #f4ead2;
+    border: 1px solid rgba(226,193,132,.45);
+    border-radius: 7px;
+    background: rgba(255,255,255,.04);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 650;
+}
+#questTopBarButton:hover, #gloryTopBarButton:hover { background: rgba(255,255,255,.1); }
+#questPanel {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    display: none;
+    width: min(340px, calc(100vw - 20px));
+    box-sizing: border-box;
+    padding: 8px;
+    color: #f4ead2;
+    border: 1px solid #8b7652;
+    border-radius: 9px;
+    background: rgba(30,30,30,.98);
+    box-shadow: 0 12px 32px rgba(0,0,0,.48);
+}
+#questPanel.is-open { display: block; }
+#gloryPanel {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    display: none;
+    width: min(390px, calc(100vw - 20px));
+    box-sizing: border-box;
+    padding: 10px;
+    color: #f4ead2;
+    border: 1px solid #8b7652;
+    border-radius: 9px;
+    background: rgba(30,30,30,.98);
+    box-shadow: 0 12px 32px rgba(0,0,0,.48);
+}
+#gloryPanel.is-open { display: block; }
+#questPanel, #gloryPanel { position: fixed; top: 58px; right: 10px; left: 10px; width: auto; }
+#gloryPanel h2 { margin: 2px 3px 10px; font-size: 15px; }
+#gloryPanelPlayers { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 7px 0; max-height: min(55vh, 480px); overflow-y: auto; }
+#questPanelCards { display: grid; gap: 7px; max-height: min(55vh, 480px); overflow-y: auto; }
+#questPanelStatus { display: block; margin: 5px 2px 2px; color: #d8c79e; }
+.quest-card { display: grid; gap: 4px; padding: 9px; border: 1px solid rgba(202,194,136,.4); border-radius: 6px; background: rgba(255,255,255,.04); }
+.quest-card small { color: #c9bd96; }
+.glory-player-row { display: contents; }
+.glory-player-points, .glory-player-name { min-height: 48px; box-sizing: border-box; display: flex; align-items: center; border-top: 1px solid var(--glory-player-color, #8b7652); border-bottom: 1px solid var(--glory-player-color, #8b7652); background: rgba(255,255,255,.04); background: color-mix(in srgb, var(--glory-player-color, #8b7652) 20%, #1e1e1e); color: #fff4dc; }
+.glory-player-points { min-width: 3ch; justify-content: flex-end; padding: 5px 10px 5px 8px; border-left: 5px solid var(--glory-player-color, #8b7652); border-radius: 6px 0 0 6px; font-size: 18px; font-weight: 750; text-align: right; }
+.glory-player-name { min-width: 0; overflow: hidden; padding: 5px 9px; border-right: 1px solid var(--glory-player-color, #8b7652); border-radius: 0 6px 6px 0; font-size: clamp(18px, 4vw, 23px); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.glory-player-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deviceMenu { position: relative; }
+#deviceMenuButton {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    color: #fff4dc;
+    border: 1px solid rgba(226, 193, 132, .45);
+    border-radius: 50%;
+    background: rgba(255,255,255,.04);
+    cursor: pointer;
+    font-size: 24px;
+    line-height: 1;
+}
+.deviceMenuPanel {
+    position: absolute;
+    top: calc(100% + 5px);
+    right: 0;
+    display: none;
+    width: 228px;
+    padding: 6px;
+    border: 1px solid rgba(226, 193, 132, .45);
+    border-radius: 10px;
+    background: rgba(24, 27, 31, .98);
+    box-shadow: 0 12px 32px rgba(0,0,0,.48);
+}
+.deviceMenuPanel.open { display: grid; }
+.deviceMenuPanel button {
+    width: 100%;
+    padding: 10px 12px;
+    color: #f4ead2;
+    text-align: left;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+}
+.deviceMenuPanel button:hover { background: rgba(255,255,255,.1); }
+#startNewGameMenuItem[hidden] { display: none; }
+#roomAdminMenuToggle[hidden],
+#roomAdminSubmenu[hidden] { display: none; }
+.deviceAccountsSubmenu {
+    display: none;
+    padding: 4px 0 4px 10px;
+    border-left: 1px solid rgba(226,193,132,.28);
+}
+.deviceAccountsSubmenu.open { display: grid; }
+.deviceDialogOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2100;
+    background: rgba(0,0,0,.68);
+}
+.deviceDialog {
+    position: fixed;
+    z-index: 2101;
+    top: 50%;
+    left: 50%;
+    width: min(390px, calc(100vw - 32px));
+    max-height: calc(100vh - 36px);
+    overflow: auto;
+    box-sizing: border-box;
+    padding: 22px;
+    transform: translate(-50%,-50%);
+    color: #f4ead2;
+    border: 1px solid #8b7652;
+    border-radius: 12px;
+    background: #252525;
+    box-shadow: 0 14px 42px rgba(0,0,0,.6);
+}
+.deviceDialog h2 { margin: 0 0 16px; text-align: center; font-size: 20px; }
+.deviceDialog label { display: grid; gap: 6px; margin: 12px 0; }
+.deviceDialog input, .deviceDialog select, .deviceDialog textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 10px;
+    color: #1c1c1c;
+    border: 1px solid #c7b58f;
+    border-radius: 6px;
+    background: #fffdf7;
+}
+.deviceDialog textarea { min-height: 88px; resize: vertical; font: inherit; line-height: 1.4; }
+.deviceDialog select:disabled { color: #777; background: #e5e1d8; }
+.deviceDialogActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.deviceDialog button, .deviceAccountRow button {
+    min-height: 36px;
+    padding: 7px 12px;
+    color: #f4ead2;
+    border: 1px solid #a38a5d;
+    border-radius: 6px;
+    background: #51432e;
+    cursor: pointer;
+}
+.deviceAccountRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 0;
+    border-bottom: 1px solid rgba(255,255,255,.12);
+}
+.deviceInlineMessage {
+    position: fixed;
+    z-index: 2200;
+    top: 64px;
+    right: 16px;
+    max-width: min(360px, calc(100vw - 32px));
+    padding: 12px 16px;
+    color: #fff;
+    border: 1px solid #9c7550;
+    border-radius: 8px;
+    background: #3c2e25;
+}
+#lobby_Table_Container { overflow: auto; }
+#lobby_Table tbody tr { cursor: pointer; }
+#lobby_Table td, #lobby_Table th { padding: 10px 12px; }
+@media (max-width: 600px) {
+    #deviceTopBar { height: 46px; padding: 0 8px 0 12px; gap: 6px; font-size: 12px; }
+    #deviceMenuButton { width: 34px; height: 34px; }
+    #questTopBarButton { min-height: 32px; padding: 5px 9px; }
+}
+

@@ -1,23 +1,3 @@
-#moveOverlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    z-index: 999;
-}
-
-#moveWindow {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 320px;
-    padding: 20px;
-    background: white;
-    border: 1px solid #333;
-    border-radius: 8px;
-    z-index: 1000;
-}
-
 .moveWindowTitle {
     text-align: center;
     font-size: 20px;
@@ -42,6 +22,419 @@
 #moveButton {
     display: block;
     margin: auto;
+}
+
+#moveWindow input[type="range"] {
+    width: 100%;
+    accent-color: #d5b46c;
+}
+
+#moveWindow .attackOptions label {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+#moveOverlay, #attackOverlay, #battleOverlay, #doubleAttackOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    z-index: 1100;
+}
+
+.questCompletionOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2500;
+    background: rgba(0,0,0,.72);
+}
+.questCompletionWindow {
+    position: fixed;
+    z-index: 2501;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    box-sizing: border-box;
+    width: min(460px, calc(100vw - 28px));
+    padding: 22px;
+    color: #f4ead2;
+    text-align: center;
+    background: #252525;
+    border: 1px solid #8b7652;
+    border-radius: 10px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.65);
+}
+.questCompletionWindow h2 { margin: 0 0 14px; color: #f4d58b; }
+.questCompletionPlayer { display: block; margin: -6px 0 12px; color: #d8c79e; }
+.questCompletionWindow p { margin: 10px 0; line-height: 1.45; }
+.questCompletionActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
+
+#moveWindow, #attackWindow, #doubleAttackWindow, #battleWindow {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    box-sizing: border-box;
+    width: min(620px, calc(100vw - 28px));
+    max-height: calc(100vh - 28px);
+    overflow: auto;
+    padding: 20px;
+    color: #f4ead2;
+    background: #252525;
+    border: 1px solid #8b7652;
+    border-radius: 10px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65);
+    z-index: 1101;
+}
+
+#doubleAttackWindow {
+    width: min(500px, calc(100vw - 28px));
+}
+
+#doubleAttackWindow .moveWindowTitle { margin-bottom: 14px; font-weight: 700; }
+#doubleAttackWindow p { margin: 10px 0; line-height: 1.5; color: #e0d4bd; }
+#doubleAttackWindow label { display: flex; align-items: center; gap: 9px; margin: 10px 0; }
+#doubleAttackWindow input[type="range"] { width: 100%; accent-color: #d5b46c; }
+#doubleAttackWindow select {
+    min-width: 150px;
+    padding: 7px 9px;
+    color: #f4ead2;
+    background: #302b23;
+    border: 1px solid #8b7652;
+    border-radius: 6px;
+}
+.doubleAttackActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
+.doubleAttackIntro { text-align: center; }
+.doubleAttackRoute {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 7px;
+    margin: 16px 0;
+}
+.doubleRouteCard {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    min-height: 88px;
+    align-content: center;
+    padding: 10px;
+    background: rgba(255,255,255,.045);
+    border: 1px solid rgba(244,234,210,.16);
+    border-left: 3px solid var(--territory-owner-color, #b99c66);
+    border-radius: 7px;
+}
+.doubleRouteRole { color: #d6c39b; font-size: 11px; line-height: 1.3; }
+.doubleRouteCard strong { color: #fff3d8; font-size: 13px; }
+.doubleRouteCard small { color: #bdb19a; font-size: 10px; line-height: 1.3; }
+.doubleRouteJoin, .doubleRouteArrow { color: #dfc28c; font-weight: 800; font-size: 18px; }
+.doubleRouteArrow { font-size: 22px; }
+.doubleForceSummary {
+    display: grid;
+    gap: 5px;
+    margin: 12px 0;
+    padding: 11px 13px;
+    background: rgba(0,0,0,.2);
+    border: 1px solid rgba(244,234,210,.15);
+    border-radius: 7px;
+}
+.doubleForceSummary span { color: #d2c4a7; font-size: 12px; }
+.doubleForceSummary strong { color: #f4ead2; }
+.doubleAttackSliderLabel { display: block !important; }
+.doubleAttackSliderLabel > span { display: flex; justify-content: space-between; margin-bottom: 5px; }
+.doubleAttackForceChecks { display: flex; justify-content: center; gap: 18px; }
+.doubleAttackForceChecks label { padding: 8px 12px; border: 1px solid rgba(244,234,210,.18); border-radius: 6px; }
+
+#battleWindow.battleMapSelection {
+    top: auto;
+    bottom: 12px;
+    transform: translateX(-50%);
+    width: min(460px, calc(100vw - 24px));
+    max-height: 22vh;
+    padding: 10px 14px;
+    pointer-events: none;
+    background: rgba(37, 37, 37, 0.88);
+}
+
+#battleWindow.battleMapSelection .battleRoute,
+#battleWindow.battleMapSelection .battleStatus,
+#battleWindow.battleMapSelection .battleDuelField,
+#battleWindow.battleMapSelection .battleUnits,
+#battleWindow.battleMapSelection .battleRounds {
+    display: none;
+}
+
+#battleWindow.battleMapSelection .moveWindowTitle,
+#battleWindow.battleMapSelection .battleActions {
+    margin: 4px 0;
+}
+
+.attackOptions label {
+    padding: 10px;
+    border: 1px solid rgba(244, 234, 210, 0.24);
+    border-radius: 6px;
+}
+
+#attackGarrisonHint, .battleStatus, .battleRoute {
+    margin: 12px 0;
+    text-align: center;
+}
+
+#moveGarrisonHint {
+    margin: 12px 0;
+    text-align: center;
+    color: #d2c4a7;
+}
+
+#moveButton, #attackButton, #doubleAttackButton, .gameModalButton, .battleSideActions button, .battleActions button, .battleRound button, .battleChoices button {
+    min-height: 38px;
+    margin: 6px;
+    padding: 8px 14px;
+    color: #f4ead2;
+    background: #51432e;
+    border: 1px solid #a38a5d;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+#moveButton:hover, #attackButton:hover, #doubleAttackButton:hover, .gameModalButton:hover,
+.battleSideActions button:hover, .battleActions button:hover, .battleRound button:hover, .battleChoices button:hover {
+    background: #665539;
+}
+
+.gameModalButtonSecondary { background: #38332a !important; }
+.gameModalButtonSecondary:hover { background: #4a4337 !important; }
+
+#moveButton:disabled, #attackButton:disabled, #doubleAttackButton:disabled, .gameModalButton:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+#doubleAttackMapHint {
+    position: fixed;
+    z-index: 1080;
+    left: 50%;
+    bottom: calc(12% + 16px);
+    transform: translateX(-50%);
+    max-width: min(560px, calc(100vw - 32px));
+    padding: 10px 16px;
+    color: #f4ead2;
+    text-align: center;
+    background: rgba(37, 37, 37, .94);
+    border: 1px solid #8b7652;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.45);
+    pointer-events: none;
+}
+
+@media (max-width: 540px) {
+    #doubleAttackWindow { padding: 16px; }
+    .doubleAttackRoute { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+    .doubleRouteCard { min-height: 0; }
+    .doubleRouteJoin, .doubleRouteArrow { line-height: 1; text-align: center; transform: rotate(90deg); }
+    .doubleAttackActions { display: grid; grid-template-columns: 1fr; }
+}
+
+.battleRounds {
+    display: grid;
+    gap: 10px;
+    max-height: 30vh;
+    overflow: auto;
+}
+
+.battleUnits {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 12px 0;
+    text-align: center;
+}
+
+.battleUnits > div {
+    padding: 10px;
+    background: rgba(0, 0, 0, 0.28);
+    border-radius: 6px;
+}
+
+.battleRound {
+    padding: 12px;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(244, 234, 210, 0.2);
+    border-radius: 7px;
+}
+
+.battleRound h3 {
+    margin: 0 0 8px;
+}
+
+.battleRoundResult {
+    margin-top: 8px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.battleDiceRow {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 40px;
+    margin-left: 5px;
+}
+
+.battleDieSlot {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+}
+.battleDieImage {
+    display: block;
+    width: 32px;
+    height: 32px;
+    object-fit: contain;
+}
+.battleDieMark {
+    position: absolute;
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
+    pointer-events: none;
+}
+.battleDiceEmpty { color: #cfc3ad; }
+.battleRoundWaiting { color: #f2d792; }
+
+.battleLosses {
+    margin-top: 5px;
+    font-size: 0.92em;
+}
+
+.battleActions {
+    margin-top: 12px;
+    text-align: center;
+}
+
+.battleAutoRoll {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin: 6px 10px;
+}
+
+#battleRollButton:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
+
+.battleChoices {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.battleWinner {
+    font-weight: 700;
+}
+
+.battleWindow { width: min(620px, calc(100vw - 28px)); }
+.battleWindow .moveWindowTitle { margin-bottom: 6px; font-weight: 700; }
+.battleRoute { margin: 6px 0; color: #d5c6a7; }
+.battleStatus { margin: 6px 0; padding: 5px; color: #d9c9a5; text-align: center; }
+.battleDuelField { display: grid; gap: 6px; }
+.battleCenterResult {
+    order: 2;
+    display: grid;
+    gap: 2px;
+    padding: 5px 8px;
+    text-align: center;
+    color: #f5dfad;
+    font-size: 12px;
+    border-top: 1px solid rgba(226,193,132,.24);
+    border-bottom: 1px solid rgba(226,193,132,.24);
+}
+.battleCenterResult small { color: #d3c5a9; font-size: 11px; }
+.policeReportSummary { margin-bottom: 12px; text-align: center; color: #e5c98e; }
+.policeReportRaid { margin: 8px 0; padding: 9px 11px; line-height: 1.45; border-radius: 6px; background: rgba(0,0,0,.22); }
+.policeReportRaid span { font-size: 12px; color: #d2c6ac; }
+.policeTensionOverlay, #policeReportOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    background: rgba(0,0,0,.72);
+}
+.gloryVictoryOverlay { z-index: 5000; }
+.gloryVictoryWindow { position: fixed; z-index: 5001; top: 50%; left: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(440px, calc(100vw - 28px)); padding: 22px; color: #f4ead2; text-align: center; border: 1px solid #8b7652; border-radius: 12px; background: #252525; box-shadow: 0 14px 44px rgba(0,0,0,.65); }
+.gloryVictoryWindow h2 { margin: 0 0 12px; }
+.gloryVictoryWindow button { margin-top: 12px; padding: 9px 18px; }
+.policeTensionReportWindow, #policeReportWindow {
+    position: fixed;
+    z-index: 3001;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    box-sizing: border-box;
+    width: min(440px, calc(100vw - 28px));
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    padding: 22px;
+    color: #f4ead2;
+    border: 1px solid #8b7652;
+    border-radius: 12px;
+    background: #252525;
+    box-shadow: 0 14px 44px rgba(0,0,0,.65);
+}
+.policeTensionReportWindow h2 { margin: 0 0 10px; text-align: center; font-size: 20px; }
+.policeReportWindow h2, #policeReportWindow h2 { margin: 0 0 12px; text-align: center; font-size: 20px; }
+.policeReportLevel { margin: 8px 0 12px; text-align: center; color: #e7ca8d; font-weight: 700; }
+.policeReportRules { display: grid; gap: 6px; margin: 10px 0; padding: 10px 12px; font-size: 12px; line-height: 1.4; border-radius: 7px; background: rgba(255,255,255,.06); }
+.policeReportRaids { max-height: min(30vh, 260px); overflow-y: auto; }
+.policeTensionLevels { margin: 8px 0 14px; text-align: center; font-size: 32px; font-weight: 750; color: #e7ca8d; }
+.policeTensionLevels span { margin: 0 12px; font-size: 22px; color: #f4ead2; }
+.policeNextRaid { margin: 10px 0; text-align: center; color: #e7ca8d; font-weight: 650; }
+.policeTensionReason, .policeTensionRule { margin: 8px 0; font-size: 13px; }
+.policeTensionReason { white-space: pre-line; text-align: center; }
+.policeDiceResults { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.policeDiceResults .battleDiceRow { width: 76px; flex: 0 0 76px; justify-content: center; }
+.policeDiceResults .battleDieSlot { width: 76px; height: 76px; flex: 0 0 76px; }
+.policeDieResult { display: grid; place-items: center; width: 42px; height: 42px; color: #222; font-size: 19px; font-weight: 800; border-radius: 8px; background: #f4ead2; }
+.policeDieResult small { color: #5b4b30; font-size: 10px; }
+.policeNoDice { color: #c8baa0; font-size: 13px; }
+.policeTensionRule { text-align: center; color: #d5c6a7; }
+.policeThresholdResults { display: grid; gap: 5px; margin: 12px 0; padding: 10px 12px; font-size: 13px; border-radius: 7px; background: rgba(255,255,255,.06); }
+#policeTensionReportClose, #policeReportOk { display: block; min-width: 130px; margin: 16px auto 0; padding: 9px 14px; }
+.battleSide { padding: 7px 9px; border: 1px solid rgba(244,234,210,.16); border-left: 4px solid var(--battle-side-color); border-radius: 5px; background: rgba(0,0,0,.18); }
+.battleSide-defender { order: 1; }
+.battleSide-attacker { order: 3; }
+.battleSide-attacker .battleSideHeader { order: 6; flex-basis: 22px; margin-top: auto; border-top: 1px solid rgba(197,185,134,.35); border-bottom: 0; }
+.battleSide-attacker .battleDiceDock { order: 1; }
+.battleSide-attacker .battleControls { order: 2; }
+.battleSide-attacker .battleStats { order: 3; }
+.battleSide-attacker .battleSideRetreat { order: 4; }
+.battleSideHeader, .battleSideFooter { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.battleSideHeader { flex-wrap: wrap; }
+.battleSideTitle { display: block; font-size: 12px; opacity: .75; }
+.battlePlayerName { font-size: 15px; font-weight: 700; }
+.battleSideForces { font-size: 12px; text-align: right; }
+.battleSideField { display: flex; align-items: center; justify-content: center; min-height: 45px; margin: 3px 0; }
+.battleArmyBadge { display: none; }
+.battleSideFooter { flex-wrap: wrap; font-size: 13px; }
+.battleSideActions { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 4px; }
+.battleSideActions button { min-height: 34px; padding: 6px 11px; color: #f4ead2; border: 1px solid #a38a5d; border-radius: 6px; background: #51432e; cursor: pointer; }
+.battleSideActions button:disabled { opacity: .78; cursor: wait; }
+.battleWaiting { margin: 4px; opacity: .85; }
+.battleAutoRoll { font-size: 12px; }
+.battleMapPrompt { text-align: center; }
+.battleCloseButton { display: block; margin: 12px auto 0; }
+@media (max-width: 600px) {
+    #battleWindow { padding: 12px; }
+    .battleSide { padding: 6px 7px; }
+    .battleSideField { flex-direction: column; gap: 4px; }
+    .battleSideFooter { align-items: flex-start; }
+    .battleSideActions { justify-content: flex-start; }
+    .battleDiceRow { gap: 4px; }
+    .battleDieSlot { width: 31px; height: 31px; }
+    .battleDieImage { width: 26px; height: 26px; }
+    .battleDieMark { width: 30px; height: 30px; }
 }
 
 
@@ -95,4 +488,286 @@
     margin: 0 auto;
     padding: 9px 18px;
     cursor: pointer;
+}
+
+#initialSetupPromptOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2050;
+    background: rgba(0, 0, 0, .68);
+}
+
+#initialSetupPromptWindow {
+    position: fixed;
+    z-index: 2051;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    box-sizing: border-box;
+    width: min(390px, calc(100vw - 32px));
+    padding: 22px;
+    color: #f4ead2;
+    text-align: center;
+    background: #252525;
+    border: 1px solid #8b7652;
+    border-radius: 10px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .65);
+}
+
+#initialSetupPromptTitle {
+    margin: 0 0 12px;
+    font-size: 1.2rem;
+}
+
+.initialSetupPromptPlayer {
+    margin: 0 0 8px;
+    color: #dfc28c;
+    font-weight: 700;
+}
+
+.initialSetupPromptMessage {
+    margin: 0 0 18px;
+    font-size: 1.05rem;
+}
+
+#initialSetupPromptContinue {
+    min-width: 120px;
+    padding: 9px 18px;
+    color: #f4ead2;
+    background: #51432e;
+    border: 1px solid #a38a5d;
+    border-radius: 7px;
+    cursor: pointer;
+}
+
+/* Full-screen, fixed-layout battle presentation */
+#battleWindow.battleWindow {
+    position: fixed;
+    inset: 0;
+    top: 0;
+    left: 0;
+    transform: none;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 0;
+    width: 100vw;
+    max-height: 100dvh;
+    overflow: hidden;
+    padding: clamp(10px, 2.4vw, 22px);
+    color: #e6dfc2;
+    background: #1d1d1b;
+    border: 0;
+    border-radius: 0;
+    box-shadow: inset 0 0 0 2px #c5b986, inset 0 0 0 7px #1d1d1b, inset 0 0 0 8px #c5b986;
+    font-family: "Courier New", monospace;
+}
+#battleOverlay { background: rgba(0, 0, 0, .74); }
+.battleWindowHeading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 26px;
+    padding: 2px 6px 6px;
+    color: #e6dfc2;
+    font-size: clamp(11px, 2.7vw, 15px);
+    letter-spacing: .04em;
+}
+.battleWindowHeading small { color: #bdb18a; font-size: .82em; }
+.battleDuelField {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) 42px minmax(0, 1fr);
+    min-height: 0;
+    gap: 0;
+}
+.battleSide {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 6px clamp(4px, 2.2vw, 14px);
+    background: transparent;
+    border: 1px solid #a99c69;
+    border-radius: 0;
+    box-shadow: inset 0 0 0 3px #1d1d1b, inset 0 0 0 4px rgba(197,185,134,.7);
+}
+.battleSide-defender { order: 1; }
+.battleSide-attacker { order: 3; }
+.battleSideHeader {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 22px;
+    min-width: 0;
+    color: #e6dfc2;
+    text-align: center;
+    border-bottom: 1px solid rgba(197,185,134,.35);
+}
+.battleSide-defender .battleSideHeader { order: 1; margin-bottom: 0; border-top: 0; border-bottom: 1px solid rgba(197,185,134,.35); }
+.battleSide-attacker .battleSideHeader { order: 6; margin-top: 4px; border-top: 1px solid rgba(197,185,134,.35); border-bottom: 0; }
+.battleSideTitle { display: none; }
+.battlePlayerName {
+    overflow: hidden;
+    font-size: clamp(12px, 3.2vw, 17px);
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.battleSideRetreat { display: flex; flex: 0 0 auto; justify-content: center; min-height: calc(clamp(34px, 5.2vh, 48px) + 8px); }
+.battleSide-defender .battleSideRetreat { order: 2; }
+.battleSide-attacker .battleSideRetreat { order: 5; }
+.battleSideRetreat button {
+    width: 100%;
+    min-height: clamp(34px, 5.2vh, 48px);
+    margin: 4px 0;
+    padding: 3px 8px;
+    color: #e6dfc2;
+    font: 600 clamp(15px, 4vw, 21px) "Courier New", monospace;
+    background: transparent;
+    border: 1px solid #a99c69;
+    border-radius: 0;
+}
+.battleStats {
+    display: grid;
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-block: 4px;
+    grid-template-rows: minmax(0, 1fr) 1px minmax(0, 1fr);
+    gap: 9px;
+    padding: 4px 3px;
+    color: #d3ccb1;
+    font-size: clamp(10px, 2.65vw, 13px);
+    line-height: 1.25;
+}
+.battleSide-defender .battleStats { order: 3; }
+.battleSide-attacker .battleStats { order: 3; }
+.battleStatsActive, .battleStatsLost { position: relative; display: block; min-height: 0; padding-block: 6px; }
+.battleSide-attacker .battleStatsActive { order: 1; }
+.battleSide-attacker .battleStatsRule { order: 2; }
+.battleSide-attacker .battleStatsLost { order: 3; }
+.battleSide-defender .battleStatsLost { order: 1; }
+.battleSide-defender .battleStatsRule { order: 2; }
+.battleSide-defender .battleStatsActive { order: 3; }
+.battleStatsRule { height: 1px; margin: 0 9%; background: rgba(197,185,134,.65); }
+.battleStatCaption { position: absolute; top: 50%; left: 0; z-index: 1; color: #e6dfc2; font-size: clamp(14px, 3.5vw, 20px); font-weight: 600; letter-spacing: .02em; transform: translateY(-50%); }
+.battleStatsActive > .battleForceBadges, .battleStatsLost > .battleForceBadges { position: absolute; top: 50%; left: 50%; width: max-content; max-width: calc(100% - 78px); transform: translate(-50%, -50%); }
+.battleForceBadges { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: clamp(7px, 2.4vw, 16px); min-height: 32px; width: 100%; }
+.battleUnitBadge { display: block; width: clamp(38px, 11vw, 72px); height: clamp(38px, 11vw, 72px); flex: 0 0 auto; overflow: visible; }
+.battleUnitBadge-roller { filter: drop-shadow(0 0 3px #f0d477); }
+.battleLossPair { position: absolute; top: 50%; left: 50%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; width: calc(100% - 78px); transform: translate(-50%, -50%); }
+.battleLossPlayer { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.battleLossPlayer > span { max-width: 100%; overflow: hidden; color: #aaa99f; font-size: clamp(10px, 2.5vw, 13px); text-overflow: ellipsis; white-space: nowrap; }
+.battleLossPlayer .battleForceBadges { flex-wrap: wrap; gap: clamp(4px, 1vw, 8px); }
+.battleStatTotal { display: grid; grid-template-columns: 1fr auto 1fr auto; align-items: baseline; gap: 2px 6px; }
+.battleStatTotal { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; padding: 2px 4px; font-size: clamp(12px, 3.2vw, 16px); }
+.battleStatTotal strong { color: #f0e9ce; font-weight: 500; text-align: right; }
+.battleStatLosses { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 3px 8px; padding: 2px 4px; font-size: clamp(12px, 3.2vw, 16px); }
+.battleStatLosses strong { color: #f0e9ce; font-weight: 500; text-align: right; }
+.battleStatPlayer { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) auto; align-items: baseline; gap: 5px; }
+.battleStatPlayer > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.battleStatPlayer strong { overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.battleStatPlayer small { color: #bdb18a; font-size: .9em; white-space: nowrap; }
+.battleStatRoller > span { color: #f2d792; }
+.battleControls { display: flex; flex: 0 0 auto; flex-direction: column; align-items: stretch; gap: 2px; min-height: clamp(88px, 11vh, 96px); }
+.battleControls .battleRollButton {
+    order: 2;
+    width: 100%;
+    min-height: clamp(38px, 6vh, 52px);
+    margin: 2px 0;
+    padding: 3px 8px;
+    color: #e6dfc2;
+    font: 600 clamp(15px, 4vw, 21px) "Courier New", monospace;
+    background: transparent;
+    border: 1px solid #a99c69;
+    border-radius: 0;
+}
+.battleSide-attacker .battleControls .battleRollButton { order: 1; }
+.battleSide-attacker .battleControls .battleAutoRoll { order: 2; }
+.battleControls .battleAutoRoll { order: 1; justify-content: center; min-height: 22px; margin: 0; color: #d3ccb1; font-size: clamp(10px, 2.6vw, 13px); }
+.battleControls .battleWaiting { order: 3; min-height: 12px; margin: 0; color: #cabb91; font-size: 10px; text-align: center; }
+.battleControls input[type="checkbox"] { width: 15px; height: 15px; accent-color: #b8a96f; }
+.battleDiceDock {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    flex: 1 1 0;
+    align-items: flex-end;
+    min-height: 45px;
+    overflow: visible;
+    padding: 4px 2px 5px;
+}
+.battleSide-attacker .battleDiceDock { flex: 0 0 auto; align-items: flex-start; min-height: clamp(56px, 17vw, 96px); }
+.battleSide-defender .battleDiceDock { order: 5; flex: 0 0 auto; align-items: flex-end; min-height: clamp(56px, 17vw, 96px); }
+.battleSide-attacker .battleDiceDock { order: 1; }
+.battleSide-defender .battleControls { order: 4; }
+.battleSide-attacker .battleControls { order: 2; }
+.battleControls, .battleStats { position: relative; z-index: 1; }
+.battleDiceRow {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 0;
+    width: 100%;
+    min-height: clamp(38px, 7vh, 56px);
+    margin: 0;
+    padding: 0;
+    perspective: 700px;
+}
+.battleDieSlot { position: relative; display: grid; place-items: center; flex: 0 0 20%; width: 20%; height: clamp(46px, 12.5vw, 72px); }
+.battleDieCube { position: relative; display: block; width: var(--battle-die-size, clamp(36px, 11.2vw, 64px)); height: var(--battle-die-size, clamp(36px, 11.2vw, 64px)); transform-style: preserve-3d; }
+.battleWindowRollingIn .battleDieCube { visibility: hidden; }
+.battleDieFace { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; backface-visibility: hidden; border-radius: 7px; }
+.battleDieFace-1 { transform: translateZ(calc(var(--battle-die-size, clamp(36px, 11.2vw, 64px)) / 2)); }
+.battleDieFace-6 { transform: rotateY(180deg) translateZ(calc(var(--battle-die-size, clamp(36px, 11.2vw, 64px)) / 2)); }
+.battleDieFace-5 { transform: rotateY(-90deg) translateZ(calc(var(--battle-die-size, clamp(36px, 11.2vw, 64px)) / 2)); }
+.battleDieFace-2 { transform: rotateY(90deg) translateZ(calc(var(--battle-die-size, clamp(36px, 11.2vw, 64px)) / 2)); }
+.battleDieFace-3 { transform: rotateX(90deg) translateZ(calc(var(--battle-die-size, clamp(36px, 11.2vw, 64px)) / 2)); }
+.battleDieFace-4 { transform: rotateX(-90deg) translateZ(calc(var(--battle-die-size, clamp(36px, 11.2vw, 64px)) / 2)); }
+.battleDieMark { position: absolute; inset: -2px; z-index: 4; width: calc(100% + 4px); height: calc(100% + 4px); object-fit: contain; pointer-events: none; }
+.battleDieLoses .battleDieMark { opacity: 1; }
+.battleDieSlot:not(.battleDieLoses) .battleDieMark { opacity: 0; }
+.battleDieRolling .battleDieMark { opacity: 0; }
+.battleDiceEmpty::after { content: "Ожидаем бросок"; color: #bdb18a; font-size: 11px; }
+.battleCenterDivider {
+    order: 2;
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr) 42px;
+    align-items: center;
+    justify-items: center;
+    gap: 4px;
+    padding-inline: 3px;
+    min-width: 0;
+    color: #c5b986;
+    border-top: 1px solid #a99c69;
+    border-bottom: 1px solid #a99c69;
+}
+.battlePhaseStatus { width: 100%; overflow: hidden; color: #e6dfc2; font-size: clamp(10px, 2.8vw, 15px); font-weight: 600; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.battleCenterEmblem { position: relative; display: block; width: 42px; height: 24px; color: #c5b986; }
+.battleHatCrown { position: absolute; left: 12px; top: 3px; width: 18px; height: 11px; background: #c5b986; border: 1px solid #1d1d1b; border-radius: 3px 4px 1px 1px; transform: skew(-12deg) rotate(-7deg); }
+.battleHatCrown::after { position: absolute; content: ""; left: 2px; right: 1px; bottom: 2px; height: 2px; background: #1d1d1b; opacity: .7; }
+.battleHatBrim { position: absolute; left: 5px; bottom: 3px; width: 32px; height: 5px; background: #c5b986; border: 1px solid #1d1d1b; border-radius: 50%; transform: rotate(-4deg); }
+.battleCenterDivider small { display: none; }
+.battleMapPrompt { min-height: 0; color: #e6dfc2; font-size: 11px; text-align: center; }
+.battleMapSelection { pointer-events: none; }
+.battleMapSelection .battleSideRetreat, .battleMapSelection .battleControls { pointer-events: none; opacity: .4; }
+#battleWindow.battleMapSelection {
+    inset: auto auto 12px 50%;
+    top: auto;
+    transform: translateX(-50%);
+    display: block;
+    width: min(460px, calc(100vw - 24px));
+    max-height: 22vh;
+    overflow: hidden;
+    padding: 10px 14px;
+    background: rgba(37, 37, 37, .9);
+    border: 1px solid #8b7652;
+    border-radius: 6px;
+    box-shadow: 0 8px 26px rgba(0,0,0,.5);
+}
+#battleWindow.battleMapSelection .battleWindowHeading { justify-content: center; padding: 0; }
+#battleWindow.battleMapSelection .battleWindowHeading small,
+#battleWindow.battleMapSelection .battleDuelField { display: none; }
+#battleWindow.battleMapSelection .battleMapPrompt { display: block; min-height: 0; margin-top: 5px; }
+@media (min-width: 700px) {
+    #battleWindow.battleWindow { padding: 24px min(8vw, 110px); }
+    .battleDieSlot { flex-basis: 20%; width: 20%; }
+    .battleDieCube { --battle-die-size: 64px; }
 }

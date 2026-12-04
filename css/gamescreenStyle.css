@@ -3,11 +3,20 @@
 	--jbg-gold: rgba(202,194,136,1);
 }
 
+#background-container{
+	position: fixed;
+  width: 100%;
+  height: 100%;
+	top: 0px;
+	left: 0px;
+	background-image: url('img/background.png');
+}
+
 #left-container{
 	position: fixed;
-    width: 20px;
-	top: 10%;
-	bottom: 10%;
+  width: 20px;
+	top: 50px;
+	bottom: 12%;
 	left: 0px;
 	background-image: url('img/background.png');
 }
@@ -15,8 +24,8 @@
 #right-container{
 	position: fixed;
     width: 20px;
-	top: 10%;
-	bottom: 10%;
+	top: 50px;
+	bottom: 12%;
 	right: 0px;
 	background-image: url('img/background.png');
 }
@@ -59,10 +68,10 @@
 /* Стили для контейнера карты */
 #map-container {
   position: fixed;
-  width: calc(100% - 40px);
-	top: 10%;
-	bottom: 10%;
-	left: 20px;
+  top: 50px;
+  bottom: 12%; /* высота нижнего контейнера */
+  left: 0px;
+  width: 100%;
   overflow: scroll;
 }
 
@@ -96,12 +105,10 @@
 
 #BossPanel {
     white-space: pre-line; /* Сохраняет переносы строк */
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0; /* Полная ширина экрана */
-    height: 10%; /* Высота 10% экрана */
-    background-image: url('img/background.png');
+    position: relative;
+    height: 100%;
+    width: 100%;
+    min-width: 0;
     color:  var(--jbg-gold);
     /*padding: 10px;*/
     font-size: 14px;
@@ -111,6 +118,8 @@
     z-index: 11;
     /*border: 6px solid #8B4513; /* Толщина границы: 4px, цвет границы: оранжевый (#ff6600) */
     border-radius: 0px; /* Закругление углов */
+
+    box-sizing: border-box;
 }
 
 .boss-column {
@@ -119,7 +128,13 @@
     flex-direction: column;
     padding: 2px;
 }
+.boss-column:first-child {
+    flex: 3;
+}
 
+.boss-column:last-child {
+    flex: 2;
+}
 .boss-column + .boss-column {
     border-left: 2px solid rgba(255, 255, 255, 0.3); /* Вертикальная линия-разделитель между колонками */
     padding-left: 10px; /* Отступ от линии */
@@ -141,7 +156,7 @@
  	z-index: 3;
   cursor: pointer;
   transform: translate(-50%, -60%); /* Центрирование иконок по своим координатам */
-	
+
 }
 
 .map-icon img {
@@ -178,35 +193,88 @@ p {
 #bottom-container{
   white-space: pre-line; /* Сохраняет переносы строк */
   position: fixed;
-  bottom: 0;
+  bottom: 0px;
   left: 0;
   right: 0; /* Полная ширина экрана */
-  height: 10%; /* Высота 10% экрана */
+  height: 12%; /* Высота 12% экрана */
   background-image: url('img/background.png');
   color:  var(--jbg-gold);
   /*padding: 10px;*/
   font-size: 14px;
   display: grid;
-  grid-template-rows: 20px 1fr;
+  grid-template-rows: 1fr;
 
   z-index: 11;
   border-radius: 0;
 
 }
 
-#GameStatus-text {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
 #buttons-container {
-    margin: 0 20px 20px;
-    display: flex;
-    flex-direction: row;
-    gap: 20px;
+    display: grid;
+    grid-template-columns: 4fr 1fr;
+    gap: 10px;
+    margin: 0 10px 10px;
 }
 
 .bottom-btn {
     flex: 1;
+}
+
+@media (max-width: 600px) {
+    #map-container { top: 46px; }
+    #left-container, #right-container { top: 46px; }
+}
+
+#next-btn {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+
+
+
+
+#hireOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    z-index: 999;
+}
+
+#hireWindow {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(360px, calc(100vw - 40px));
+    box-sizing: border-box;
+    padding: 22px;
+    color: #f4ead2;
+    background: #252525;
+    border: 1px solid #8b7652;
+    border-radius: 10px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+    z-index: 1000;
+}
+
+#hireWindow .balanceRows {
+    margin-top: 20px;
+}
+
+#hireBandits {
+    width: 100%;
+}
+
+.hireGeneralOption {
+    display: block;
+    margin-top: 18px;
+}
+
+#hireConfirmButton {
+    display: block;
+    min-width: 120px;
+    margin: 0 auto;
+    padding: 9px 18px;
+    cursor: pointer;
 }
