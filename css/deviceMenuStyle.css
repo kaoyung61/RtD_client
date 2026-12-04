@@ -6,7 +6,7 @@
     right: 0;
     display: none;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     height: 50px;
     box-sizing: border-box;
     padding: 0 12px 0 18px;
@@ -27,9 +27,14 @@
     white-space: nowrap;
     font-weight: 650;
 }
+.deviceTopBarButtons { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; height: 100%; }
+.deviceTopBarButtons > .questTopBar { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: center; }
+.deviceTopBarButtons > .questTopBar[hidden] { display: none; }
+.deviceTopBarButtons > .questTopBar > button { width: 100%; }
+.deviceMenu { flex: 0 0 auto; }
 .questTopBar { position: relative; flex: 0 0 auto; }
 .questTopBar[hidden] { display: none; }
-#questTopBarButton, #gloryTopBarButton {
+#questTopBarButton, #gloryTopBarButton, #statusTopBarButton {
     min-height: 34px;
     padding: 6px 12px;
     color: #f4ead2;
@@ -40,7 +45,7 @@
     font: inherit;
     font-weight: 650;
 }
-#questTopBarButton:hover, #gloryTopBarButton:hover { background: rgba(255,255,255,.1); }
+#questTopBarButton:hover, #gloryTopBarButton:hover, #statusTopBarButton:hover { background: rgba(255,255,255,.1); }
 #questPanel {
     position: absolute;
     top: calc(100% + 8px);
@@ -71,7 +76,18 @@
     box-shadow: 0 12px 32px rgba(0,0,0,.48);
 }
 #gloryPanel.is-open { display: block; }
-#questPanel, #gloryPanel { position: fixed; top: 58px; right: 10px; left: 10px; width: auto; }
+#questPanel, #gloryPanel, #statusPanel { position: fixed; top: 58px; right: 10px; left: 10px; width: auto; }
+#statusPanel { display: none; box-sizing: border-box; padding: 10px; color: #f4ead2; border: 1px solid #8b7652; border-radius: 9px; background: rgba(30,30,30,.98); box-shadow: 0 12px 32px rgba(0,0,0,.48); }
+#statusPanel.is-open { display: block; }
+.statusTabs { display: flex; gap: 7px; margin-bottom: 10px; }
+.statusTab { flex: 1; min-height: 36px; color: #f4ead2; border: 1px solid rgba(226,193,132,.35); border-radius: 6px; background: rgba(255,255,255,.04); cursor: pointer; font: inherit; }
+.statusTab.is-active { border-color: #cabb84; background: rgba(202,194,136,.18); }
+.statusTabContent h2 { margin: 2px 3px 10px; font-size: 15px; }
+.statusGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.statusGrid > div { display: flex; min-height: 54px; flex-direction: column; justify-content: center; gap: 4px; padding: 8px 10px; border: 1px solid rgba(202,194,136,.28); border-radius: 6px; background: rgba(255,255,255,.04); }
+.statusGrid span { color: #c9bd96; font-size: 12px; }
+.statusGrid strong { color: #fff4dc; font-size: 17px; }
+.statusGrid .statusWide { grid-column: 1 / -1; }
 #gloryPanel h2 { margin: 2px 3px 10px; font-size: 15px; }
 #gloryPanelPlayers { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 7px 0; max-height: min(55vh, 480px); overflow-y: auto; }
 #questPanelCards { display: grid; gap: 7px; max-height: min(55vh, 480px); overflow-y: auto; }
@@ -204,6 +220,7 @@
 @media (max-width: 600px) {
     #deviceTopBar { height: 46px; padding: 0 8px 0 12px; gap: 6px; font-size: 12px; }
     #deviceMenuButton { width: 34px; height: 34px; }
-    #questTopBarButton { min-height: 32px; padding: 5px 9px; }
+    #questTopBarButton, #gloryTopBarButton, #statusTopBarButton { min-height: 32px; padding: 5px 6px; }
+    .deviceTopBarButtons { gap: 5px; }
 }
 

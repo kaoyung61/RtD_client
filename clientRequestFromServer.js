@@ -6,8 +6,8 @@ import { updateDeviceTopBar } from "./ui/clientShell.js";
 import {    createGameScreen, createMap,
             animation_moveBoss, animation_moveGeneral, animation_moveBandits,
             showBattleWindow, closeBattleWindow, showQuestCompletionPrompt, updateBossPanel, updateGameStatusText,
-            showPrisonNotice } from "./ui/clientGameScreen.js";
-import {    updateRoomState,
+            showPrisonNotice, showDoubleAttackGloryResult, showGloryAwardNotice, drawRoomState } from "./ui/clientGameScreen.js";
+import {    updateRoomState, applyRoomDelta, applyInitialSetupDelta,
             gotNextPhase,
             updateMoney,
             updateHire,
@@ -16,8 +16,9 @@ import {    updateRoomState,
             maybeClaimGameVictory, handleGameVictoryClaimResult, applyWageLossUpdate } from "./clientGameLogic.js";
 import { handleDoubleAttackEvent } from "./clientGameLogic.js";
 import { beginPrisonReleaseChoice } from "./clientGameLogic.js";
+import { updateRoomPhaseUndo } from "./ui/clientShell.js";
 import { renderQuestCards } from "./ui/clientGameScreen.js";
-import { activeGameState } from "./clientGameLogic.js";
+import { activeGameState, activeTerritoriesState } from "./clientGameLogic.js";
 
 
 const handledRoomUpdates = new Set();
@@ -29,8 +30,13 @@ const completedQuestTurns = new Set();
 const pendingQuestTurns = new Set();
 const questPromptQueue = [];
 let questPromptActive = false;
+let questPromptTimer = null;
 
 function questConditionMatches(condition, facts) {
+    const keys = Object.keys(condition ?? {});
+    const targetIndependentDoubleAttack = keys.length === 1 && Object.hasOwn(condition, "doubleAttack");
+    if (facts.policeTarget && condition.targetOwner !== "police" && !targetIndependentDoubleAttack) return false;
+    if (facts.freeTarget && !targetIndependentDoubleAttack) return false;
     return Object.entries(condition ?? {}).every(([key, expected]) => {
         const actual = facts[key];
         if (typeof expected === "boolean") return Boolean(actual) === expected;
@@ -78,25 +84,40 @@ function showNextQuestPrompt() {
         if (completedQuestTurns.has(candidate.turnKey) || pendingQuestTurns.has(candidate.turnKey)) continue;
         const activeRoomID = Number(JSON.parse(localStorage.getItem("activeRoom") || "null")?.id);
         if (activeRoomID !== candidate.roomID) continue;
+        const choices = [candidate];
+        for (let index = 0; index < questPromptQueue.length;) {
+            if (questPromptQueue[index].turnKey === candidate.turnKey) choices.push(...questPromptQueue.splice(index, 1));
+            else index += 1;
+        }
         questPromptActive = true;
-        showQuestCompletionPrompt(candidate.card.definition?.text ?? ("Квест " + candidate.card.questId), () => {
+        showQuestCompletionPrompt(choices, selected => {
+            if (!selected) return;
             pendingQuestTurns.add(candidate.turnKey);
             removeQueuedQuestPrompts(candidate.turnKey);
-            if (!submitQuestClaim(candidate.playerID, candidate.card, candidate.eventId, candidate.turnSerial, candidate.deckId)) {
+            if (!submitQuestClaim(selected.playerID, selected.card, selected.eventId, selected.turnSerial, selected.deckId)) {
                 pendingQuestTurns.delete(candidate.turnKey);
-                promptedQuestCompletions.delete(candidate.promptKey);
+                for (const choice of choices) promptedQuestCompletions.delete(choice.promptKey);
                 const status = document.getElementById("questPanelStatus");
                 if (status) status.textContent = "Не удалось отправить выполнение квеста. Попробуйте ещё раз.";
+                questPromptQueue.unshift(...choices);
             }
             questPromptActive = false;
-            showNextQuestPrompt();
+            scheduleNextQuestPrompt();
         }, () => {
-            declinedQuestCompletions.add(candidate.promptKey);
+            for (const choice of choices) declinedQuestCompletions.add(choice.promptKey);
             questPromptActive = false;
-            showNextQuestPrompt();
+            scheduleNextQuestPrompt();
         }, candidate.playerLabel);
         return;
     }
+}
+
+function scheduleNextQuestPrompt() {
+    if (questPromptActive || questPromptTimer !== null) return;
+    questPromptTimer = setTimeout(() => {
+        questPromptTimer = null;
+        showNextQuestPrompt();
+    }, 0);
 }
 
 function offerQuestCompletion(playerID, card, eventId, turnSerial, roomID, deckId) {
@@ -111,7 +132,7 @@ function offerQuestCompletion(playerID, card, eventId, turnSerial, roomID, deckI
     questPromptQueue.push({ roomID: Number(roomID), playerID: Number(playerID), turnSerial: serial,
         turnKey, promptKey, card, eventId, deckId,
         playerLabel: playerName ? "Игрок: " + playerName : "Игрок " + playerID });
-    showNextQuestPrompt();
+    scheduleNextQuestPrompt();
 }
 
 function stateClaims() {
@@ -135,7 +156,7 @@ function stateClaims() {
         const facts = { bandits: owned.reduce((sum, item) => sum + (Number(item.bandits) || 0), 0)
             + (Array.isArray(player.prisoners) ? player.prisoners : []).reduce((sum, item) => sum + (Number(item.bandits) || 0), 0),
             districts: new Set(owned.map(item => Number(item.region)).filter(Number.isFinite)).size,
-            monopoly: [...regions.values()].some(item => item.total === 8 && item.mine === 8) };
+            monopoly: [...regions.values()].some(item => item.total > 0 && item.mine === item.total) };
         for (const card of cards) if (card.definition?.phase === "state" && questConditionMatches(card.definition.condition, facts)) {
             offerQuestCompletion(playerID, card, null, entry.turnSerial, roomID, entry.deckId);
         }
@@ -235,7 +256,7 @@ export async function client_AntwortFromServer(input, context = {}) {
             if (status) status.textContent = input.ok
                 ? "Квест засчитан · +" + (input.award?.amount ?? 1) + " очко славы."
                 : (input.text ?? "Квест пока не засчитан.");
-            showNextQuestPrompt();
+            scheduleNextQuestPrompt();
             return;
         }
         case "gameVictoryClaimResult": {
@@ -255,6 +276,7 @@ export async function client_AntwortFromServer(input, context = {}) {
 
         case "roomUPD": {return     gotRoomUPD(input.data);}
         case "battleError": { alert(input.text || "Ошибка обработки боя."); return; }
+        case "hireError": { alert(input.text || "Недостаточно денег для выбранного найма."); return; }
         case "doubleAttack": { handleDoubleAttackEvent(input, context.playerID ?? JSON.parse(localStorage.getItem("activePlayer") || "null")); return; }
         
         default:
@@ -406,11 +428,14 @@ async function gotMapData(input) {
     //console.log("input: ",input);
     localStorage.setItem("mapData_" + input.data.name, JSON.stringify(input.data));
     createMap(input.data);
+    if (activeGameState?.playersState && activeTerritoriesState) {
+        drawRoomState(activeTerritoriesState, activeGameState.playersState);
+    }
 }
 
 
 export async function gotRoomUPD(input) {
-    const signature = `${input.phase}:${JSON.stringify(input.updInfo)}`;
+    const signature = input.updateID ?? `${input.phase}:${input.updInfo?.roomID ?? ""}:${input.updInfo?.playerID ?? ""}:${input.updInfo?.territoryID ?? ""}:${input.updInfo?.event ?? ""}`;
     if (handledRoomUpdates.has(signature)) return;
     handledRoomUpdates.add(signature);
     if (handledRoomUpdates.size > 500) handledRoomUpdates.delete(handledRoomUpdates.values().next().value);
@@ -419,7 +444,27 @@ export async function gotRoomUPD(input) {
         case "move":    {return   moveFromTo(input.updInfo);}
         case "attack":  {
             if (input.updInfo.roomState) updateRoomState(input.updInfo.roomState, input.updInfo.battle?.gloryAwards ?? []);
+            else if (Object.hasOwn(input.updInfo, "phaseUndo")) {
+                activeGameState.activeTurn ??= {};
+                activeGameState.activeTurn.phaseUndo = input.updInfo.phaseUndo;
+                updateRoomPhaseUndo(input.updInfo.phaseUndo);
+            }
             handleBattleUpdate(input.updInfo.battle);
+            return;
+        }
+        case "gloryShare": {
+            if (activeGameState && Number(activeGameState.roomID) === Number(input.updInfo.roomID)) {
+                const organizer = activeGameState.playersState?.find(player => Number(player.id) === Number(input.updInfo.organizerID));
+                const helper = activeGameState.playersState?.find(player => Number(player.id) === Number(input.updInfo.helperID));
+                if (organizer) organizer.gloryPoints = Number(input.updInfo.organizerGlory) || 0;
+                if (helper) helper.gloryPoints = Number(input.updInfo.helperGlory) || 0;
+                const localID = Number(JSON.parse(localStorage.getItem("activePlayer") || "null"));
+                const localPlayer = activeGameState.playersState?.find(player => Number(player.id) === localID);
+                if (localPlayer) updateBossPanel(localPlayer);
+            }
+            const playerID = Number(JSON.parse(localStorage.getItem("activePlayer") || "null"));
+            showDoubleAttackGloryResult(input.updInfo, playerID);
+            maybeClaimGameVictory();
             return;
         }
         case "police":  {
@@ -434,37 +479,50 @@ export async function gotRoomUPD(input) {
             applyPoliceUpdate(input.updInfo);
             return;
         }
+        case "phaseUndo": {
+            if (input.updInfo.roomDelta) applyRoomDelta(input.updInfo);
+            else if (input.updInfo.roomState) updateRoomState(input.updInfo.roomState);
+            return;
+        }
         case "hire":    {
-            if (input.updInfo.roomState) updateRoomState(input.updInfo.roomState);
+            updateHire(input.updInfo);
             return;
         }
         case "initialSetup": {
             if (input.updInfo.roomState) updateRoomState(input.updInfo.roomState);
+            else applyInitialSetupDelta(input.updInfo);
             renderCurrentLocalHand();
             return;
         }
         case "nextPhase":{
             nextPhase(input.updInfo);
-            if (input.updInfo.prisonEvents?.length) showPrisonNotice(input.updInfo.prisonEvents);
+            if (input.updInfo.prisonEvents?.length) {
+                drawRoomState(activeGameState.territoriesState, activeGameState.playersState);
+                showPrisonNotice(input.updInfo.prisonEvents);
+            }
             renderCurrentLocalHand();
             return;
         }
         case "questScore": {
             if (!activeGameState || Number(activeGameState.roomID) !== Number(input.updInfo?.roomID)) return;
-            for (const updatedPlayer of input.updInfo.playersState ?? []) {
-                const currentPlayer = activeGameState.playersState?.find(player => Number(player.id) === Number(updatedPlayer.id));
-                if (currentPlayer) Object.assign(currentPlayer, updatedPlayer);
-            }
-            if (input.updInfo.gameState) Object.assign(activeGameState.gameState, input.updInfo.gameState);
+            const awardedPlayer = activeGameState.playersState?.find(player => Number(player.id) === Number(input.updInfo.award?.playerID));
+            if (awardedPlayer && input.updInfo.award?.total !== undefined) awardedPlayer.gloryPoints = Number(input.updInfo.award.total) || 0;
+            if (input.updInfo.gloryWinner !== undefined) activeGameState.gameState.gloryWinner = input.updInfo.gloryWinner;
+            if (input.updInfo.gameResult !== undefined) activeGameState.gameState.gameResult = input.updInfo.gameResult;
             const localPlayerID = Number(JSON.parse(localStorage.getItem("activePlayer") || "null"));
             const localPlayer = activeGameState.playersState?.find(player => Number(player.id) === localPlayerID);
             if (localPlayer) updateBossPanel(localPlayer);
+            if (input.updInfo.award) {
+                const recipient = activeGameState.playersState?.find(player => Number(player.id) === Number(input.updInfo.award.playerID));
+                showGloryAwardNotice(input.updInfo.award, recipient?.name, input.updInfo.questText);
+            }
             maybeClaimGameVictory();
             return;
         }
         case "gameResult": {
             if (!activeGameState || Number(activeGameState.roomID) !== Number(input.updInfo?.roomID)) return;
-            if (input.updInfo.gameState) Object.assign(activeGameState.gameState, input.updInfo.gameState);
+            if (input.updInfo.gameResult !== undefined) activeGameState.gameState.gameResult = input.updInfo.gameResult;
+            if (input.updInfo.gloryWinner !== undefined) activeGameState.gameState.gloryWinner = input.updInfo.gloryWinner;
             const localPlayerID = Number(JSON.parse(localStorage.getItem("activePlayer") || "null"));
             const localPlayer = activeGameState.playersState?.find(player => Number(player.id) === localPlayerID);
             if (localPlayer) updateBossPanel(localPlayer);
@@ -478,17 +536,30 @@ export async function gotRoomUPD(input) {
 
 
 export function moveFromTo(gotMoveInfo){
+    if (Object.hasOwn(gotMoveInfo, "phaseUndo")) updateRoomPhaseUndo(gotMoveInfo.phaseUndo);
     if(gotMoveInfo.boss){
         upd_moveBoss(gotMoveInfo);
         animation_moveBoss(gotMoveInfo);
     }
     if(gotMoveInfo.general){
+        const player = activeGameState?.playersState?.find(pl => Number(pl.id) === Number(gotMoveInfo.playerID));
+        gotMoveInfo.generalIndex = player?.generals?.findIndex(g => Number(g.pos) === Number(gotMoveInfo.fromTerrID)) ?? -1;
         upd_moveGeneral(gotMoveInfo);
         animation_moveGeneral(gotMoveInfo);
     }
     if(gotMoveInfo.bandits>0){
         upd_moveBandits(gotMoveInfo);
         animation_moveBandits(gotMoveInfo);
+    }
+    if (gotMoveInfo.abandonedTerrID !== undefined) {
+        const roomID = Number(activeGameState.roomID);
+        window.setTimeout(() => {
+            if (Number(activeGameState?.roomID) !== roomID) return;
+            drawRoomState(activeGameState.territoriesState, activeGameState.playersState);
+            const localPlayerID = Number(JSON.parse(localStorage.getItem("activePlayer") || "null"));
+            const localPlayer = activeGameState.playersState?.find(player => Number(player.id) === localPlayerID);
+            if (localPlayer) updateBossPanel(localPlayer);
+        }, 1000);
     }
 
 }
@@ -499,12 +570,12 @@ export function moveFromTo(gotMoveInfo){
 
 
 export function nextPhase(gotNextPhaseInfo){
-    // update phase
-    gotNextPhase(gotNextPhaseInfo);
-    if (gotNextPhaseInfo?.roomState) updateRoomState(gotNextPhaseInfo.roomState);
+    if (gotNextPhaseInfo?.roomDelta) applyRoomDelta(gotNextPhaseInfo);
+    else if (gotNextPhaseInfo?.roomState) updateRoomState(gotNextPhaseInfo.roomState);
     else {
         const roomID = Number(activeGameState?.roomID ?? gotNextPhaseInfo?.roomID);
         if (roomID) askRoomState(roomID);
     }
+    gotNextPhase(gotNextPhaseInfo);
 
 }

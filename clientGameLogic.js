@@ -1,7 +1,7 @@
 import {    activeMapData,
             drawRoomState, updateBossPanel, updateGameStatusText, showPoliceTensionReport,
             showBalanceWindow,
-            showMoveTerrTarget , showMoveWindow,
+            showMoveTerrTarget , showMoveWindow, showAbandonTerritoryWindow,
             showAttackTerrTarget, showAttackWindow, showBattleWindow,
             showDoubleAttackOfferComposer, showDoubleAttackNegotiation,
             showDoubleAttackDeclined,
@@ -10,10 +10,10 @@ import {    activeMapData,
             showAllTerrTarget,
             clearAllTerrTarget, showBattleRetreatTargets, showPrisonReleaseTargets, showInitialSetupTargets,
             showInitialSetupPrompt, closeInitialSetupPrompt, showWageLossTargets, showWageLossPicker,
-            showPrisonNotice } from "./ui/clientGameScreen.js";
+            showPrisonNotice, showDoubleAttackGloryChoice } from "./ui/clientGameScreen.js";
 
 import { sendtoServer, getDeviceAccounts } from "./clientNetwork.js";
-import { updateDeviceTopBar, updateRoomAdminState } from "./ui/clientShell.js";
+import { updateDeviceTopBar, updateRoomAdminState, updateRoomPhaseUndo } from "./ui/clientShell.js";
 
 export let activeTerritoriesState;
 export let activeGameState;
@@ -27,7 +27,7 @@ const pendingVictoryClaims = new Set();
 export function maybeClaimGameVictory(awardOrder = []) {
     const state = activeGameState?.gameState;
     const settings = activeGameState?.gameSettings ?? {};
-    if (!activeGameState || !state || state.gameResult || state.gloryWinner) return;
+    if (!activeGameState || !state || state.gameResult || state.gloryWinner || state.pendingDoubleAttackGlory) return;
     if (state.activePhase === "setup" || state.activePhase === "lobby" || state.setup?.stage !== "complete" && state.setup) return;
     const roomID = Number(activeGameState.roomID ?? activeGameState.id);
     const target = Math.max(1, Math.floor(Number(settings.gloryToWin) || 10));
@@ -69,21 +69,31 @@ export function handleGameVictoryClaimResult(input) {
 
 export function applyPoliceUpdate(info) {
     if (!activeGameState || Number(activeGameState.roomID) !== Number(info.roomID)) return;
-    if (info.roomState?.territoriesState) {
-        activeTerritoriesState = info.roomState.territoriesState;
-        activeGameState.territoriesState = info.roomState.territoriesState;
+    const changedTerritories = info.territories ?? info.roomState?.territoriesState ?? [];
+    const changedPlayers = info.players ?? info.roomState?.playersState ?? [];
+    const applyEntityUpdate = (current, update) => {
+        if (update.changes) {
+            Object.assign(current, update.changes);
+            for (const key of update.unset ?? []) delete current[key];
+        } else Object.assign(current, update);
+    };
+    for (const updated of changedTerritories) {
+        const current = activeTerritoriesState?.find(item => Number(item.id) === Number(updated.id));
+        if (current) applyEntityUpdate(current, updated);
     }
-    if (info.roomState?.playersState) {
-        activeGameState.playersState = info.roomState.playersState;
-        myPlayerInfo = info.roomState.playersState.find(p => Number(p.id) === Number(myPlayerInfo?.id)) ?? myPlayerInfo;
-        if (myPlayerInfo) updateBossPanel(myPlayerInfo);
+    for (const updated of changedPlayers) {
+        const current = activeGameState.playersState?.find(item => Number(item.id) === Number(updated.id));
+        if (current) applyEntityUpdate(current, updated);
     }
+    myPlayerInfo = activeGameState.playersState?.find(p => Number(p.id) === Number(myPlayerInfo?.id)) ?? myPlayerInfo;
+    if (myPlayerInfo) updateBossPanel(myPlayerInfo);
     if (info.policeLevel !== undefined) activeGameState.gameState.policeLevel = info.policeLevel;
-    if (info.gameState) Object.assign(activeGameState.gameState, info.gameState);
+    if (info.gameResult !== undefined) activeGameState.gameState.gameResult = info.gameResult;
+    if (info.gloryWinner !== undefined) activeGameState.gameState.gloryWinner = info.gloryWinner;
     drawRoomState(activeGameState.territoriesState, activeGameState.playersState);
     updateGameStatusText();
     maybeClaimGameVictory();
-    const raidReport = info.report?.find(event => event.territoryID !== undefined || event.error) ?? null;
+    const raidReport = info.raidReport ?? info.report?.find(event => event.territoryID !== undefined || event.error) ?? null;
     const prisonEvents = info.prisonEvents ?? raidReport?.prisonEvents ?? [];
     if (prisonEvents.length) showPrisonNotice(prisonEvents);
     if (info.policeTension) showPoliceTensionReport({
@@ -102,8 +112,17 @@ let initialSetupPromptKey = null;
 let wageLossSelection = null;
 
 export function beginWageLossSelection(info) {
-    if (!info || Number(info.playerID) !== Number(myPlayerInfo?.id)) return;
-    wageLossSelection = { roomID: Number(activeGameState.roomID), remaining: Number(info.remaining) || 0, playerID: Number(info.playerID) };
+    if (!info || !activeGameState) return;
+    const playerID = Number(info.playerID);
+    const localIDs = new Set(getDeviceAccounts().map(account => Number(account.playerID)));
+    if (!Number.isFinite(playerID) || Number(myPlayerInfo?.id) !== playerID || !localIDs.has(playerID)) {
+        console.info("[WAGE LOSS] Выбор не активирован для этого клиента", { playerID, localPlayerID: myPlayerInfo?.id, localIDs: [...localIDs] });
+        return;
+    }
+    wageLossSelection = { roomID: Number(info.roomID ?? activeGameState.roomID ?? activeGameState.id), remaining: Number(info.remaining) || 0, playerID };
+    console.info("[WAGE LOSS] Режим снятия активирован", wageLossSelection);
+    document.getElementById("balanceOverlay")?.remove();
+    document.getElementById("balanceWindow")?.remove();
     const targets = (activeGameState.territoriesState ?? []).filter(t => Number(t.owner) === wageLossSelection.playerID
         && Number(t.bandits) > 0).map(t => Number(t.id));
     showWageLossTargets(targets, wageLossSelection.remaining, wageLossSelection.playerID);
@@ -111,22 +130,23 @@ export function beginWageLossSelection(info) {
 
 export function applyWageLossUpdate(info) {
     if (!activeGameState || Number(activeGameState.roomID) !== Number(info.roomID)) return;
-    if (info.territoriesState) {
-        activeTerritoriesState = info.territoriesState;
-        activeGameState.territoriesState = info.territoriesState;
-    }
-    if (info.playersState) activeGameState.playersState = info.playersState;
-    if (info.gameState) Object.assign(activeGameState.gameState, info.gameState);
+    const territory = activeTerritoriesState?.find(item => Number(item.id) === Number(info.territory?.id ?? info.territoryID));
+    if (territory && info.territory) Object.assign(territory, info.territory);
+    const player = activeGameState.playersState?.find(item => Number(item.id) === Number(info.playerID));
+    if (player && info.playerBalance) player.balance = info.playerBalance;
     if (info.complete) {
         wageLossSelection = null;
+        delete activeGameState.gameState.pendingWageLoss;
         clearAllTerrTarget();
-    } else if (wageLossSelection) {
+    } else if (wageLossSelection && Number(info.playerID) === wageLossSelection.playerID) {
         wageLossSelection.remaining = Number(info.remaining) || 0;
-        beginWageLossSelection(wageLossSelection);
     }
     const localPlayer = activeGameState.playersState?.find(item => Number(item.id) === Number(myPlayerInfo?.id));
     if (localPlayer) { myPlayerInfo = localPlayer; updateBossPanel(localPlayer); }
     drawRoomState(activeGameState.territoriesState, activeGameState.playersState);
+    if (!info.complete && wageLossSelection && Number(info.playerID) === wageLossSelection.playerID) {
+        beginWageLossSelection(wageLossSelection);
+    }
 }
 
 export function beginPrisonReleaseChoice(choices) {
@@ -152,6 +172,13 @@ export function askNextPhase() {
 
 }
 
+export function chooseDoubleAttackGlory(battleID, share) {
+    if (!activeGameState || !myPlayerInfo) return;
+    sendtoServer("chooseDoubleAttackGlory", {
+        roomID: activeGameState.roomID, battleID, share, playerID: myPlayerInfo.id
+    }, myPlayerInfo.id);
+}
+
 
 export function gotNextPhase(gotNextPhaseInfo){
     console.log("[ FUNC ] gotNextPhase(gotNextPhaseInfo)", gotNextPhaseInfo);
@@ -166,16 +193,7 @@ export function gotNextPhase(gotNextPhaseInfo){
         updateMoney(gotNextPhaseInfo.balance);
         sendtoServer("requestNextPhase", { roomID: activeGameState.roomID, playerID: myPlayerInfo.id, expectedPhase: "balance" });
     }
-    let playerText="";
-    //update Text
-    if (Number(gotNextPhaseInfo.activePlayer) === Number(myPlayerInfo.id)) {
-        playerText="Your turn, phase "+gotNextPhaseInfo.activePhase;
-
-    } else {
-        let playerName = activeGameState.playersState.find(p => Number(p.id) === Number(gotNextPhaseInfo.activePlayer))?.name ?? gotNextPhaseInfo.activePlayer;
-        playerText="Player"+playerName+" turn, phase "+gotNextPhaseInfo.activePhase;
-    }
-    updateGameStatusText(playerText);
+    updateGameStatusText();
 }
 
 
@@ -194,6 +212,7 @@ export function updateRoomState(newRoomState, awardOrder = []) {
     if (Object.hasOwn(newRoomState, "adminPlayerID")) {
         updateRoomAdminState(newRoomState.roomID ?? newRoomState.id, newRoomState.adminPlayerID);
     }
+    updateRoomPhaseUndo(newRoomState.activeTurn?.phaseUndo ?? null);
     hireArchive = newRoomState.activeTurn?.hire ?? [];
     drawRoomState(newRoomState.territoriesState, newRoomState.playersState);
 
@@ -209,35 +228,75 @@ export function updateRoomState(newRoomState, awardOrder = []) {
         window.dispatchEvent(new CustomEvent("device-active-account-changed", { detail: { playerID: Number(myPlayerInfo.id) } }));
     }
     if (myPlayerInfo) updateBossPanel(myPlayerInfo);
+    if (newRoomState.gameState?.pendingDoubleAttackGlory
+        && (!newRoomState.activeBattle || newRoomState.activeBattle.status === "complete")) {
+        const pending = newRoomState.gameState.pendingDoubleAttackGlory;
+        showDoubleAttackGloryChoice({ id: pending.battleID, status: "complete", glorySharePending: pending }, myPlayerInfo?.id);
+    }
     if (myPlayerInfo && newRoomState.gameState?.pendingPrisonRelease?.length) {
         beginPrisonReleaseChoice(newRoomState.gameState.pendingPrisonRelease);
     }
 
-    let playerText="";
-    //update Text
-    if (Number(newRoomState.gameState.activePlayer) === Number(myPlayerInfo?.id)) {
-        playerText="Your turn, phase "+newRoomState.gameState.activePhase;
-
-    } else {
-        let playerName = newRoomState.playersState.find(p => Number(p.id) === Number(newRoomState.gameState.activePlayer))?.name ?? newRoomState.gameState.activePlayer;
-        playerText="Player"+playerName+" turn, phase "+newRoomState.gameState.activePhase;
-    }
-    updateGameStatusText(playerText);
+    updateGameStatusText();
     updateInitialSetupView();
     if (newRoomState.gameState?.activePhase === "setup" || newRoomState.gameState?.activePhase === "lobby") {
         for (const key of pendingVictoryClaims) if (key.startsWith(`${roomIDForState(newRoomState)}:`)) pendingVictoryClaims.delete(key);
     }
     maybeClaimGameVictory(awardOrder);
     if (newRoomState.gameState?.pendingWageLoss) beginWageLossSelection(newRoomState.gameState.pendingWageLoss);
+    else if (wageLossSelection && (
+        wageLossSelection.roomID !== roomIDForState(newRoomState)
+        || resolvedActivePhase() !== "balance"
+        || Number(newRoomState.gameState?.activePlayer) !== wageLossSelection.playerID
+    )) {
+        wageLossSelection = null;
+        clearAllTerrTarget();
+    }
 
+}
+
+export function applyRoomDelta(info) {
+    if (!activeGameState || Number(activeGameState.roomID) !== Number(info.roomID)) return;
+    const patchEntities = (collection, patches) => {
+        for (const patch of patches ?? []) {
+            const current = collection?.find(item => Number(item.id) === Number(patch.id));
+            if (!current) continue;
+            Object.assign(current, patch.changes ?? {});
+            for (const key of patch.unset ?? []) delete current[key];
+        }
+    };
+    const gameStateDelta = info.roomDelta?.gameState;
+    if (gameStateDelta) {
+        Object.assign(activeGameState.gameState, gameStateDelta.changes ?? {});
+        for (const key of gameStateDelta.unset ?? []) delete activeGameState.gameState[key];
+    }
+    patchEntities(activeGameState.playersState, info.roomDelta?.players);
+    patchEntities(activeTerritoriesState, info.roomDelta?.territories);
+    if (info.balance) {
+        const balancePlayer = activeGameState.playersState?.find(item => Number(item.id) === Number(info.activePlayer));
+        if (balancePlayer) balancePlayer.balance = info.balance;
+    }
+    activeGameState.territoriesState = activeTerritoriesState;
+    activeGameState.gameState.activePhase = info.activePhase;
+    activeGameState.gameState.activePlayer = info.activePlayer;
+    activeGameState.gameState.policeLevel = info.policeLevel;
+    if (info.wageLoss) activeGameState.gameState.pendingWageLoss = info.wageLoss;
+    else delete activeGameState.gameState.pendingWageLoss;
+    activeGameState.activeTurn = info.roomDelta?.activeTurn ?? activeGameState.activeTurn;
+    hireArchive = activeGameState.activeTurn?.hire ?? [];
+    selectLocalActor(info.activePlayer);
+    if (myPlayerInfo) updateBossPanel(myPlayerInfo);
+    updateRoomPhaseUndo(activeGameState.activeTurn?.phaseUndo ?? null);
+    drawRoomState(activeTerritoriesState, activeGameState.playersState);
+    updateInitialSetupView();
+    updateGameStatusText();
+    maybeClaimGameVictory();
 }
 
 function roomIDForState(state) { return Number(state.roomID ?? state.id); }
 
 function updateInitialSetupView() {
     const setup = activeGameState?.gameState?.setup;
-    const nextButton = document.getElementById("next-btn");
-    if (nextButton) nextButton.disabled = Boolean(setup && setup.stage !== "complete");
     if (!setup || setup.stage === "complete") {
         if (initialSetupVisible) clearAllTerrTarget();
         if (initialSetupPromptKey !== null) closeInitialSetupPrompt();
@@ -265,13 +324,53 @@ function updateInitialSetupView() {
     const startingRolls = (setup.startingRolls ?? []).map(roll => `${roll.districtRoll}+${roll.territoryRoll}→${roll.territoryID}`).join(", ");
     const rollText = [departmentRolls && `департаменты ${departmentRolls}`, startingRolls && `стартовые территории ${startingRolls}`].filter(Boolean).join("; ");
     const playerName = player?.name ?? `Игрок ${playerID}`;
-    updateGameStatusText(`Расстановка · ${playerName}: ${promptMessage}${progress}${rollText ? ` · ${rollText}` : ""}`);
-    showInitialSetupTargets(setup.targets ?? [], playerID);
+    const isLocalPlayerTurn = getDeviceAccounts().some(account => Number(account.playerID) === playerID);
+    updateGameStatusText(`Расстановка · ${isLocalPlayerTurn ? `${playerName}: ${promptMessage}${progress}` : `ходит ${playerName}`}${rollText ? ` · ${rollText}` : ""}`);
+    const placementTargets = (setup.targets ?? []).map(Number).filter(Number.isFinite);
+    const highlightedTargets = placementTargets.filter(territoryID => {
+        const territory = activeGameState.territoriesState?.find(item => Number(item.id) === territoryID);
+        if (!territory) return false;
+        return setup.stage === "bandits"
+            ? Number(territory.owner) === 0
+            : Number(territory.owner) === playerID;
+    });
+    showInitialSetupTargets(highlightedTargets, playerID);
+    if (!isLocalPlayerTurn) {
+        if (initialSetupPromptKey !== null || document.getElementById("initialSetupPromptWindow")) closeInitialSetupPrompt();
+        initialSetupPromptKey = null;
+        return;
+    }
     const promptKey = `${activeGameState.roomID}:${setup.stage}:${playerID}:${setup.remainingBandits?.[playerID] ?? ""}`;
     if (promptKey !== initialSetupPromptKey || !document.getElementById("initialSetupPromptWindow")) {
         initialSetupPromptKey = promptKey;
         showInitialSetupPrompt({ playerName, message: promptMessage });
     }
+}
+
+export function applyInitialSetupDelta(info) {
+    if (!activeGameState || Number(activeGameState.roomID) !== Number(info.roomID)) return;
+    if (info.gameState) {
+        activeGameState.gameState ??= {};
+        const { setup, ...gameStateChanges } = info.gameState;
+        Object.assign(activeGameState.gameState, gameStateChanges);
+        if (setup === null) delete activeGameState.gameState.setup;
+        else if (setup) activeGameState.gameState.setup = { ...(activeGameState.gameState.setup ?? {}), ...setup };
+    }
+    if (info.activeTurn) activeGameState.activeTurn = info.activeTurn;
+    for (const updated of info.players ?? []) {
+        const player = activeGameState.playersState?.find(item => Number(item.id) === Number(updated.id));
+        if (player) Object.assign(player, updated);
+    }
+    if (info.territory) {
+        const territory = activeTerritoriesState?.find(item => Number(item.id) === Number(info.territory.id));
+        if (territory) Object.assign(territory, info.territory);
+    }
+    if (info.gameState?.activePlayer !== undefined) selectLocalActor(info.gameState.activePlayer);
+    if (myPlayerInfo) updateBossPanel(myPlayerInfo);
+    updateRoomPhaseUndo(activeGameState.activeTurn?.phaseUndo ?? null);
+    drawRoomState(activeTerritoriesState, activeGameState.playersState);
+    updateInitialSetupView();
+    if (info.gameState?.setup === null) maybeClaimGameVictory();
 }
 
 function selectLocalActor(playerID) {
@@ -307,10 +406,15 @@ export function territoryOnClick(terrID) {
         if (!territory || Number(territory.owner) !== wageLossSelection.playerID || Number(territory.bandits) < 1) {
             return showMapSelectionHint("Кликните по своей территории с бандитами, чтобы снять их с игры.");
         }
-        const max = Math.min(Number(territory.bandits), wageLossSelection.remaining);
-        showWageLossPicker(max, count => sendtoServer("chooseWageLoss", {
-            roomID: wageLossSelection.roomID, territoryID: Number(terrID), bandits: count
-        }, wageLossSelection.playerID));
+        const territoryBandits = Number(territory.bandits) || 0;
+        const removableHere = territoryBandits === 1 ? 1 : territoryBandits - 1;
+        const max = Math.min(removableHere, wageLossSelection.remaining);
+        showWageLossPicker(max, count => {
+            const request = { roomID: wageLossSelection.roomID, territoryID: Number(terrID), bandits: count };
+            const sent = sendtoServer("chooseWageLoss", request, wageLossSelection.playerID);
+            console.info("[WAGE LOSS] Отправлен выбор снятия", { request, sent });
+            if (!sent) showMapSelectionHint("Нет WebSocket-соединения для активного игрока.");
+        });
         return;
     }
     if (doubleAttackDraft) {
@@ -322,9 +426,15 @@ export function territoryOnClick(terrID) {
         const generalIndexes = (player?.generals ?? []).map((g, index) => Number(g.pos) === id ? index : -1).filter(index => index >= 0);
         const hasBoss = Number(player?.boss?.pos) === id;
         const draft = doubleAttackDraft;
+        const organizerPlayer = activeGameState.playersState.find(item => Number(item.id) === Number(draft.organizerID));
         closeMapSelectionHint();
         clearAllTerrTarget();
-        showDoubleAttackOfferComposer({ maxBandits: Number(territory?.bandits) || 0, hasBoss, generalIndexes,
+        showDoubleAttackOfferComposer({ title: "Ваш состав для двойной атаки",
+            maxBandits: Number(territory?.bandits) || 0, hasBoss, generalIndexes,
+            sourcePlayerID: Number(territory?.owner), sourceTerritoryID: id,
+            initialForce: {},
+            otherForce: { playerID: draft.organizerID, territoryID: draft.organizer.fromTerrID,
+                force: draft.organizer, role: `${organizerPlayer?.name || "Организатор"} отправляет` },
             onSubmit: offer => {
                 doubleAttackDraft = null; clearAllTerrTarget();
                 sendtoServer("requestDoubleAttack", { roomID: activeGameState.roomID, fromTerrID: draft.organizer.fromTerrID,
@@ -439,9 +549,10 @@ function terrClick_PhaseMove_source(terrID){
         //console.log(movedBandits);
 
     //const moved = movedBandits.territories.find(item => item.id === terrID);
-    const territory = activeTerritoriesState.find(item => item.id === terrID);
+    const territory = activeTerritoriesState?.find(item => Number(item.id) === Number(terrID));
+    if (!territory) return;
 
-    if(territory.owner!==myPlayerInfo.id) {return alert("Wrong territory"); }
+    if(Number(territory.owner)!==Number(myPlayerInfo.id)) {return alert("Wrong territory"); }
     if ((Number(territory.bandits) || 0) < 1) return alert("На исходной территории должен оставаться хотя бы один бандит.");
     moveInfo = {
         fromTerrID: terrID,
@@ -456,21 +567,41 @@ function terrClick_PhaseMove_source(terrID){
     //boss
 
     moveInfo.activeBoss=myPlayerInfo.boss.active;
-    if (myPlayerInfo.boss.pos!==terrID) {
+    if (Number(myPlayerInfo.boss.pos)!==Number(terrID)) {
         moveInfo.activeBoss=false
     };
 
 
     //general
-    const general = myPlayerInfo.generals.find(g => g.pos === terrID);
+    const general = myPlayerInfo.generals.find(g => Number(g.pos) === Number(terrID));
     moveInfo.activeGeneral = general?.active === true;
+    const hasBossAtSource = Number(myPlayerInfo.boss?.pos) === Number(terrID);
+    const generalsAtSource = myPlayerInfo.generals.filter(g => Number(g.pos) === Number(terrID));
+    moveInfo.abandonBoss = hasBossAtSource;
+    moveInfo.abandonGeneral = generalsAtSource.length === 1;
+    moveInfo.canAbandonTerritory = moveInfo.totalBandits === 1
+        && Number(territory.activeBandits) > 0
+        && (!hasBossAtSource || myPlayerInfo.boss.active === true)
+        && generalsAtSource.length <= 1 && generalsAtSource.every(g => g.active === true);
 
 
-    console.log(moveInfo);
     //if (terrInfo.terrOwner!==myPlayerInfo.id) {alert("Wrong territory ("+terrID+")"); return}
-    if ((moveInfo.activeBandits > 0) || (moveInfo.activeGeneral) || (moveInfo.activeBoss)) {
+    if (moveInfo.canAbandonTerritory) {
+        const availableTargets = showMoveTerrTarget(moveInfo);
+        if (!availableTargets?.length) return alert("У этой территории нет доступных соседних территорий для перемещения.");
+        showAbandonTerritoryWindow(moveInfo, () => {
+            moveInfo.abandonTerritory = true;
+            underPhasa = 2;
+        }, () => {
+            underPhasa = 2;
+        }, () => {
+            clearAllTerrTarget();
+            underPhasa = 1;
+        });
+    } else if ((moveInfo.activeBandits > 0) || (moveInfo.activeGeneral) || (moveInfo.activeBoss)) {
+        const availableTargets = showMoveTerrTarget(moveInfo);
+        if (!availableTargets?.length) return alert("У этой территории нет доступных соседних территорий для перемещения.");
         underPhasa=2;
-        showMoveTerrTarget(moveInfo);
     } else {
         console.log(moveInfo.activeBandits)
         alert("Nobody can move");
@@ -478,18 +609,23 @@ function terrClick_PhaseMove_source(terrID){
 };
 
 function terrClick_PhaseMove_target(terrID){
-    let allNeighborTerrId = activeMapData.territories.find(item => item.id === moveInfo.fromTerrID).neighbors;
-    let myNeighborTerr=[];
-
-    allNeighborTerrId.forEach(neighborID => {
-        if (activeTerritoriesState.find(item => item.id === neighborID).owner===myPlayerInfo.id){myNeighborTerr.push (neighborID) };
+    const source = activeMapData?.territories?.find(item => Number(item.id) === Number(moveInfo.fromTerrID));
+    const myNeighborTerr = (source?.neighbors ?? []).map(Number).filter(neighborID => {
+        const territory = activeTerritoriesState?.find(item => Number(item.id) === neighborID);
+        return territory && Number(territory.owner) === Number(myPlayerInfo.id);
     });
-    if (!myNeighborTerr.includes(terrID)) {
+    const targetID = Number(terrID);
+    if (!myNeighborTerr.includes(targetID)) {
         clearAllTerrTarget();
         underPhasa=1;
+    } else if (moveInfo.abandonTerritory) {
+        clearAllTerrTarget();
+        underPhasa = 1;
+        reqMoveFromTo({ fromTerrID: moveInfo.fromTerrID, toTerrID: targetID, bandits: 1,
+            boss: Boolean(moveInfo.abandonBoss), general: Boolean(moveInfo.abandonGeneral), abandonTerritory: true });
     } else {
         //console.log(moveInfo)
-        moveInfo.toTerrID = terrID;
+        moveInfo.toTerrID = targetID;
         //general
         const targetGeneral = myPlayerInfo.generals.find(g => Number(g.pos) === Number(terrID));
         moveInfo.activeGeneral = moveInfo.activeGeneral && !targetGeneral;
@@ -539,13 +675,15 @@ export function upd_moveBoss(moveInfo) {
 }
 
 export function upd_moveGeneral(moveInfo) {
-    //console.log("upd_moveGeneral", moveInfo);
-
-    const player = activeGameState.playersState.find(pl => pl.id === moveInfo.playerID);
-    const generalID = player.generals.findIndex(g => Number(g.pos) === Number(moveInfo.fromTerrID));
-    player.generals[generalID] = {pos:moveInfo.toTerrID, active:false};
-    myPlayerInfo.generals=player.generals;
-    //console.log(activeGameState)
+    const player = activeGameState?.playersState?.find(pl => Number(pl.id) === Number(moveInfo.playerID));
+    const generalID = Number.isInteger(Number(moveInfo.generalIndex))
+        ? Number(moveInfo.generalIndex)
+        : player?.generals?.findIndex(g => Number(g.pos) === Number(moveInfo.fromTerrID));
+    const general = player?.generals?.[generalID];
+    if (!general || generalID < 0) return;
+    general.pos = Number(moveInfo.toTerrID);
+    general.active = false;
+    if (Number(myPlayerInfo?.id) === Number(player.id)) myPlayerInfo.generals = player.generals;
 }
 
 export function upd_moveBandits(moveInfo) {
@@ -557,6 +695,11 @@ export function upd_moveBandits(moveInfo) {
 
     const to = activeGameState.territoriesState.find(t => t.id === moveInfo.toTerrID);
     to.bandits += moveInfo.bandits;
+    if (Number(moveInfo.abandonedTerrID) === Number(from.id)) {
+        from.owner = 0;
+        from.bandits = 0;
+        from.activeBandits = 0;
+    }
 
 }
 
@@ -581,9 +724,10 @@ function terrClick_PhaseAttack(terrID){
 };
 
 export function terrClick_PhaseAttack_source(terrID){
-    const territory = activeTerritoriesState.find(item => item.id === terrID);
+    const territory = activeTerritoriesState?.find(item => Number(item.id) === Number(terrID));
+    if (!territory) return;
 
-    if(territory.owner!==myPlayerInfo.id) {return alert("Wrong territory"); }
+    if(Number(territory.owner)!==Number(myPlayerInfo.id)) {return alert("Wrong territory"); }
     if ((Number(territory.bandits) || 0) < 1) return alert("На исходной территории должен оставаться хотя бы один бандит.");
     attackInfo = {
         fromTerrID: terrID,
@@ -608,9 +752,10 @@ export function terrClick_PhaseAttack_source(terrID){
     //if (gotAttackInfo.terrOwner!==myPlayerInfo.id) {alert("Wrong territory ("+terrID+")"); return}
     if (attackInfo.totalBandits < 1) {
         alert("На исходной территории должен оставаться хотя бы один бандит.");
-    } else if ((attackInfo.activeBandits > 0) || (attackInfo.activeGeneral) || (attackInfo.activeBoss)) {
+    } else if (attackInfo.totalBandits > 0 || attackInfo.activeGeneral || attackInfo.activeBoss) {
+        const availableTargets = showAttackTerrTarget(attackInfo);
+        if (!availableTargets?.length) return alert("У этой территории нет доступных соседних целей для атаки.");
         underPhasa=2;
-        showAttackTerrTarget(attackInfo);
     } else {
         //console.log(attackInfo.activeBandits)
         alert("Nobody can attack");
@@ -618,26 +763,26 @@ export function terrClick_PhaseAttack_source(terrID){
 }
 
 export function terrClick_PhaseAttack_target(terrID){
-    let allNeighborTerrId = activeMapData.territories.find(item => item.id === attackInfo.fromTerrID).neighbors;
-    let myNeighborTerr=[];
-
-    allNeighborTerrId.forEach(neighborID => {
-        if (activeTerritoriesState.find(item => item.id === neighborID).owner!==myPlayerInfo.id){myNeighborTerr.push (neighborID) };
+    const source = activeMapData?.territories?.find(item => Number(item.id) === Number(attackInfo.fromTerrID));
+    const myNeighborTerr = (source?.neighbors ?? []).map(Number).filter(neighborID => {
+        const state = activeTerritoriesState?.find(item => Number(item.id) === neighborID);
+        return state && Number(state.owner) !== Number(myPlayerInfo.id);
     });
-    if (!myNeighborTerr.includes(terrID)) {
+    const targetID = Number(terrID);
+    if (!myNeighborTerr.includes(targetID)) {
         clearAllTerrTarget();
         underPhasa=1;
     } else {
-        attackInfo.activeBandits = Math.max(0, (Number(activeTerritoriesState.find(item => item.id === attackInfo.fromTerrID).bandits) || 0) - 1);
+        attackInfo.activeBandits = Math.max(0, (Number(activeTerritoriesState.find(item => Number(item.id) === Number(attackInfo.fromTerrID))?.bandits) || 0) - 1);
         //console.log(moveInfo)
-        attackInfo.toTerrID = terrID;
-        attackInfo.captureEmpty = Number(activeTerritoriesState.find(item => Number(item.id) === Number(terrID))?.owner) === 0;
+        attackInfo.toTerrID = targetID;
+        attackInfo.captureEmpty = Number(activeTerritoriesState.find(item => Number(item.id) === targetID)?.owner) === 0;
         //general
         const targetGeneral = myPlayerInfo.generals.find(g => Number(g.pos) === Number(terrID));
         attackInfo.activeGeneral = attackInfo.activeGeneral && !targetGeneral;
 
 
-        if ((attackInfo.activeBandits > 0) || (attackInfo.activeGeneral) || (attackInfo.activeBoss)) {
+        if (attackInfo.totalBandits > 0 || attackInfo.activeGeneral || attackInfo.activeBoss) {
             clearAllTerrTarget();
             underPhasa=1;
             showAttackWindow(attackInfo);
@@ -712,6 +857,16 @@ export function submitBattleDecision(battle, decision, actorID = myPlayerInfo?.i
 export function requestBattleRetreat(battle, actorID = myPlayerInfo?.id) {
     const playerID = Number(actorID);
     sendtoServer("requestBattleRetreat", { roomID: battle.roomID, playerID }, playerID);
+}
+
+export function respondBattleRetreat(battle, accept, actorID = myPlayerInfo?.id) {
+    const playerID = Number(actorID);
+    sendtoServer("respondBattleRetreat", { roomID: battle.roomID, accept: Boolean(accept), playerID }, playerID);
+}
+
+export function respondBattleBackshot(battle, shoot, actorID = myPlayerInfo?.id) {
+    const playerID = Number(actorID);
+    return sendtoServer("respondBattleBackshot", { roomID: battle.roomID, shoot: Boolean(shoot), playerID }, playerID);
 }
 
 export function chooseBattleRetreat(battle, territoryID, actorID = myPlayerInfo?.id) {
@@ -808,30 +963,49 @@ function terrClick_PhaseHire(terrID) {
 
 export function reqHire(gotHireInfo){ // called from GameScreen - modal Window
     const playerID = Number(gotHireInfo?.playerID ?? resolvedActivePlayerID());
-    if (!Number.isFinite(playerID) || playerID !== Number(myPlayerInfo?.id)) return;
-    sendtoServer("requestHire", { ...gotHireInfo, playerID }, playerID);
+    if (!Number.isFinite(playerID) || playerID !== Number(myPlayerInfo?.id)) return false;
+    const player = activeGameState?.playersState?.find(item => Number(item.id) === playerID);
+    const prices = activeGameState?.gameSettings?.prices ?? {};
+    const availableMoney = Number(player?.balance?.playerMoney ?? player?.money) || 0;
+    const cost = (Math.max(0, Number(gotHireInfo?.hireBandits) || 0) * Math.abs(Number(prices.banditsPrice) || 0)
+        + Number(gotHireInfo?.hireGeneral === true) * Math.abs(Number(prices.generalsPrice) || 0)) * 2;
+    if (cost > availableMoney) {
+        alert("Недостаточно денег для выбранного найма.");
+        return false;
+    }
+    return sendtoServer("requestHire", { ...gotHireInfo, playerID }, playerID);
 }
 
 
 export function updateHire(gotHireInfo){
-    console.log(gotHireInfo)
-    if (myPlayerInfo.id === gotHireInfo.playerID){
-        myPlayerInfo.balance = gotHireInfo.balance;
-        updateBossPanel(myPlayerInfo);
+    if (!activeGameState || Number(activeGameState.roomID) !== Number(gotHireInfo.roomID)) return;
+    if (Object.hasOwn(gotHireInfo, "phaseUndo")) {
+        activeGameState.activeTurn ??= {};
+        activeGameState.activeTurn.phaseUndo = gotHireInfo.phaseUndo;
+        updateRoomPhaseUndo(gotHireInfo.phaseUndo);
     }
-    let hireInfo={terrID:gotHireInfo.terrID}
+    const player = activeGameState.playersState?.find(pl => Number(pl.id) === Number(gotHireInfo.playerID));
+    if (!player) return;
+    player.balance = gotHireInfo.balance ?? player.balance;
+    const territory = activeTerritoriesState?.find(item => Number(item.id) === Number(gotHireInfo.terrID));
+    const hireInfo = { terrID: Number(gotHireInfo.terrID) };
     if (gotHireInfo.hireGeneral) {
-        hireInfo.general=true;
-        activeGameState.playersState.find(pl => pl.id === gotHireInfo.playerID).generals.push({terrID:gotHireInfo.terrID,active:true})
-    };
-    if(gotHireInfo.hireBandits>0) {
-        hireInfo.bandits = gotHireInfo.hireBandits
-        activeTerritoriesState.find(item => Number(item.id) === Number(gotHireInfo.terrID)).bandits+= gotHireInfo.hireBandits;
+        hireInfo.general = true;
+        player.generals ??= [];
+        player.generals.push({ pos: Number(gotHireInfo.terrID), active: true });
+    }
+    if (Number(gotHireInfo.hireBandits) > 0) {
+        hireInfo.bandits = Number(gotHireInfo.hireBandits);
+        if (territory) {
+            territory.bandits = (Number(territory.bandits) || 0) + hireInfo.bandits;
+            territory.activeBandits = (Number(territory.activeBandits) || 0) + hireInfo.bandits;
+        }
     }
     hireArchive.push(hireInfo);
-    console.log("hireArchive ", hireArchive);
-
-
+    if (Number(myPlayerInfo?.id) === Number(player.id)) {
+        myPlayerInfo = player;
+        updateBossPanel(player);
+    }
     animation_hireBandits(gotHireInfo);
     animation_hireGeneral(gotHireInfo);
 

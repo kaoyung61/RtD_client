@@ -67,6 +67,10 @@
 .questCompletionWindow h2 { margin: 0 0 14px; color: #f4d58b; }
 .questCompletionPlayer { display: block; margin: -6px 0 12px; color: #d8c79e; }
 .questCompletionWindow p { margin: 10px 0; line-height: 1.45; }
+.questCompletionChoices { display: grid; gap: 8px; max-height: min(42vh, 360px); overflow: auto; margin: 14px 0; text-align: left; }
+.questCompletionChoice { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; color: #f4ead2; line-height: 1.4; background: rgba(0,0,0,.2); border: 1px solid rgba(244,234,210,.17); border-radius: 7px; cursor: pointer; }
+.questCompletionChoice:has(input:checked) { border-color: #d5b46c; background: rgba(213,180,108,.12); }
+.questCompletionChoice input { flex: 0 0 auto; margin-top: 2px; accent-color: #d5b46c; }
 .questCompletionActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
 
 #moveWindow, #attackWindow, #doubleAttackWindow, #battleWindow {
@@ -140,6 +144,31 @@
 }
 .doubleForceSummary span { color: #d2c4a7; font-size: 12px; }
 .doubleForceSummary strong { color: #f4ead2; }
+.doubleContributionList { display: grid; gap: 7px; margin: 12px 0; }
+.doubleContributionRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(110px, auto);
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    padding: 8px 10px;
+    background: rgba(0,0,0,.2);
+    border: 1px solid rgba(244,234,210,.15);
+    border-left: 3px solid var(--territory-owner-color, #b99c66);
+    border-radius: 7px;
+}
+.doubleContributionInfo { display: grid; gap: 2px; min-width: 0; }
+.doubleContributionInfo > span { color: #d6c39b; font-size: 11px; line-height: 1.25; }
+.doubleContributionInfo > strong { overflow: hidden; color: #fff3d8; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.doubleContributionInfo > small { color: #bdb19a; font-size: 10px; }
+.doubleContributionTokens { display: grid; justify-items: end; gap: 2px; min-width: 0; max-width: 48%; }
+.doubleContributionTokens .battleForceBadges { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; width: auto; max-width: 100%; min-height: 32px; }
+.doubleContributionTokens .battleUnitBadge { width: clamp(30px, 8vw, 42px); height: clamp(30px, 8vw, 42px); }
+.doubleContributionTokens > small { color: #c9bea7; font-size: 10px; text-align: right; }
+.doubleAttackTarget { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 7px; margin: 10px 0 14px; }
+.doubleAttackTarget > strong { color: #d6c39b; font-size: 12px; }
+.doubleAttackTarget > span { color: #dfc28c; font-weight: 800; font-size: 18px; }
+.doubleAttackTarget .doubleRouteCard { min-height: 0; }
 .doubleAttackSliderLabel { display: block !important; }
 .doubleAttackSliderLabel > span { display: flex; justify-content: space-between; margin-bottom: 5px; }
 .doubleAttackForceChecks { display: flex; justify-content: center; gap: 18px; }
@@ -174,6 +203,8 @@
     border: 1px solid rgba(244, 234, 210, 0.24);
     border-radius: 6px;
 }
+.attackAbandonOption { display: flex; align-items: center; gap: 9px; margin: 10px 0; padding: 9px 10px; color: #e0d4bd; font-size: 13px; border: 1px solid rgba(244,234,210,.16); border-radius: 6px; }
+.attackAbandonOption input { accent-color: #d5b46c; }
 
 #attackGarrisonHint, .battleStatus, .battleRoute {
     margin: 12px 0;
@@ -232,6 +263,9 @@
     .doubleAttackRoute { grid-template-columns: minmax(0, 1fr); gap: 5px; }
     .doubleRouteCard { min-height: 0; }
     .doubleRouteJoin, .doubleRouteArrow { line-height: 1; text-align: center; transform: rotate(90deg); }
+    .doubleContributionRow { grid-template-columns: minmax(0, 1fr) auto; gap: 5px; padding: 7px; }
+    .doubleContributionTokens .battleUnitBadge { width: 32px; height: 32px; }
+    .doubleAttackTarget { grid-template-columns: auto auto minmax(0, 1fr); gap: 4px; }
     .doubleAttackActions { display: grid; grid-template-columns: 1fr; }
 }
 
@@ -363,6 +397,16 @@
     background: rgba(0,0,0,.72);
 }
 .gloryVictoryOverlay { z-index: 5000; }
+.doubleAttackGloryOverlay { position: fixed; inset: 0; z-index: 5200; background: rgba(0,0,0,.68); }
+.doubleAttackGloryWindow { position: fixed; z-index: 5201; top: 50%; left: 50%; transform: translate(-50%,-50%); box-sizing: border-box; width: min(440px,calc(100vw - 28px)); padding: 20px; color: #f4ead2; text-align: center; border: 1px solid #8b7652; border-radius: 12px; background: #252525; box-shadow: 0 14px 44px rgba(0,0,0,.65); }
+.doubleAttackGloryWindow h2 { margin: 0 0 10px; }
+.doubleAttackGloryWindow p { margin: 0 0 14px; }
+.doubleAttackGloryActions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.doubleAttackGloryActions .gameModalButton { margin: 0; }
+.doubleAttackGloryNotice { position: fixed; z-index: 6000; top: 64px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 12px 16px; color: #f4ead2; text-align: center; border: 1px solid #a38a5d; border-radius: 8px; background: #30291f; box-shadow: 0 8px 26px rgba(0,0,0,.45); }
+.gloryNoticeStack { position: fixed; z-index: 6000; top: 64px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 7px; width: max-content; max-width: calc(100vw - 32px); }
+.gloryNotice { box-sizing: border-box; padding: 12px 16px; color: #f4ead2; text-align: center; border: 1px solid #a38a5d; border-radius: 8px; background: #30291f; box-shadow: 0 8px 26px rgba(0,0,0,.45); }
+.gloryNoticeDetail { margin-top: 4px; color: #d7c7a2; }
 .gloryVictoryWindow { position: fixed; z-index: 5001; top: 50%; left: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(440px, calc(100vw - 28px)); padding: 22px; color: #f4ead2; text-align: center; border: 1px solid #8b7652; border-radius: 12px; background: #252525; box-shadow: 0 14px 44px rgba(0,0,0,.65); }
 .gloryVictoryWindow h2 { margin: 0 0 12px; }
 .gloryVictoryWindow button { margin-top: 12px; padding: 9px 18px; }
@@ -443,6 +487,48 @@
     inset: 0;
     background: rgba(0, 0, 0, 0.65);
     z-index: 999;
+}
+
+#wageLossPickerOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    z-index: 1100;
+}
+
+#wageLossPickerWindow {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(360px, calc(100vw - 40px));
+    box-sizing: border-box;
+    padding: 22px;
+    color: #f4ead2;
+    background: #252525;
+    border: 1px solid #8b7652;
+    border-radius: 10px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65);
+    z-index: 1101;
+}
+
+#wageLossPickerWindow input[type="range"] {
+    display: block;
+    width: 100%;
+    margin: 18px 0;
+    accent-color: #d5b46c;
+}
+
+#wageLossConfirm {
+    display: block;
+    min-width: 120px;
+    margin: 0 auto;
+    padding: 9px 16px;
+    color: #f4ead2;
+    background: #51432e;
+    border: 1px solid #a38a5d;
+    border-radius: 6px;
+    cursor: pointer;
 }
 
 #balanceWindow {
@@ -746,6 +832,36 @@
 .battleHatBrim { position: absolute; left: 5px; bottom: 3px; width: 32px; height: 5px; background: #c5b986; border: 1px solid #1d1d1b; border-radius: 50%; transform: rotate(-4deg); }
 .battleCenterDivider small { display: none; }
 .battleMapPrompt { min-height: 0; color: #e6dfc2; font-size: 11px; text-align: center; }
+.battleDecisionPrompt { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.battlePromptButton { min-width: 62px; padding: 6px 14px; border: 1px solid #a68b56; border-radius: 6px; color: #f4e8c6; background: linear-gradient(180deg, #625039, #382d20); cursor: pointer; }
+.battleBackshotCard {
+    width: min(100%, 440px);
+    margin: 8px auto 2px;
+    padding: 8px 12px;
+    color: #e6dfc2;
+    background: rgba(8, 8, 7, .78);
+    border: 1px solid rgba(197, 185, 134, .72);
+    border-radius: 7px;
+    box-shadow: inset 0 0 14px rgba(0, 0, 0, .45);
+    text-align: center;
+}
+.battleBackshotCard > strong { display: block; color: #f2d792; font-size: 12px; line-height: 1.35; }
+.battleBackshotAnimating .battleDieCube { visibility: hidden; }
+.battleDiceRow.battleBackshotDiceRow {
+    justify-content: center;
+    gap: clamp(4px, 2vw, 10px);
+    min-height: 58px;
+    margin: 4px auto;
+    perspective: 700px;
+}
+.battleBackshotDiceRow .battleDieSlot { flex: 0 1 clamp(42px, 12vw, 64px); width: clamp(42px, 12vw, 64px); height: clamp(46px, 13vw, 68px); }
+.battleBackshotMark { position: absolute; inset: auto -3px -3px auto; z-index: 4; display: grid; place-items: center; width: 21px; height: 21px; border: 2px solid currentColor; border-radius: 50%; color: #f05252; background: #1d1d1b; font: 800 16px/1 Arial, sans-serif; opacity: 0; pointer-events: none; text-shadow: 0 1px 3px #000; }
+.battleBackshotHit .battleBackshotMark { color: #83d37b; opacity: 1; }
+.battleBackshotMiss .battleBackshotMark { color: #f05252; opacity: 1; }
+.battleDieRolling .battleBackshotMark { opacity: 0; }
+.battleBackshotSummary { margin: 4px 0 0; color: #e6dfc2; font-size: 12px; font-weight: 700; }
+.battleBackshotSummaryPending { visibility: hidden; }
+.battleBackshotSkipped p { margin: 5px 0 0; color: #d8c99e; }
 .battleMapSelection { pointer-events: none; }
 .battleMapSelection .battleSideRetreat, .battleMapSelection .battleControls { pointer-events: none; opacity: .4; }
 #battleWindow.battleMapSelection {
@@ -754,8 +870,8 @@
     transform: translateX(-50%);
     display: block;
     width: min(460px, calc(100vw - 24px));
-    max-height: 22vh;
-    overflow: hidden;
+    max-height: min(42vh, 310px);
+    overflow-y: auto;
     padding: 10px 14px;
     background: rgba(37, 37, 37, .9);
     border: 1px solid #8b7652;

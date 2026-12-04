@@ -7,13 +7,25 @@ import { createLobbyScreen } from "./clientLoginScreen.js";
 
 let currentRoomID = null;
 let currentRoomAdminID = null;
+let currentUndoPhase = null;
 
 export function initDeviceMenu() {
     if (document.getElementById("deviceTopBar")) return;
     const bar = document.createElement("header");
     bar.id = "deviceTopBar";
     bar.innerHTML = `
-        <div id="GameStatus-text" class="deviceTopBarStatus">Лобби</div>
+        <div class="deviceTopBarButtons">
+        <div id="statusTopBar" class="questTopBar statusTopBar" hidden>
+            <button type="button" id="statusTopBarButton" aria-expanded="false" aria-controls="statusPanel">Состояние</button>
+            <section id="statusPanel" aria-label="Состояние игры">
+                <div class="statusTabs" role="tablist">
+                    <button type="button" class="statusTab is-active" data-status-tab="player" role="tab" aria-selected="true">Мой игрок</button>
+                    <button type="button" class="statusTab" data-status-tab="police" role="tab" aria-selected="false">Полиция</button>
+                </div>
+                <div id="statusPlayerContent" class="statusTabContent" role="tabpanel"></div>
+                <div id="statusPoliceContent" class="statusTabContent" role="tabpanel" hidden></div>
+            </section>
+        </div>
         <div id="questTopBar" class="questTopBar" hidden>
             <button type="button" id="questTopBarButton" aria-expanded="false" aria-controls="questPanel">Квесты</button>
             <section id="questPanel" aria-label="Квесты">
@@ -42,11 +54,13 @@ export function initDeviceMenu() {
                 <button type="button" id="roomAdminMenuToggle" aria-expanded="false" hidden>Администрирование <span>›</span></button>
                 <div class="deviceAccountsSubmenu" id="roomAdminSubmenu" hidden>
                     <button type="button" id="startNewGameMenuItem">Начать новую игру</button>
+                    <button type="button" id="undoLastPhaseMenuItem" hidden>Отменить фазу</button>
                     <button type="button" id="deviceSettingsButton">Настройки</button>
                     <button type="button" id="invitePlayersMenuItem">Пригласить игроков</button>
                 </div>
             </div>
         </div>`;
+    document.getElementById("GameStatus-text")?.remove();
     document.body.prepend(bar);
     const popoverBackdrop = document.createElement("div");
     popoverBackdrop.id = "topBarPopoverBackdrop";
@@ -56,10 +70,12 @@ export function initDeviceMenu() {
     popoverBackdrop.addEventListener("click", () => {
         closeQuestPanel();
         closeGloryPanel();
+        closeStatusPanel();
     });
 
     document.getElementById("deviceMenuButton").addEventListener("click", event => {
         event.stopPropagation();
+        closeQuestPanel(); closeGloryPanel(); closeStatusPanel();
         const panel = document.getElementById("deviceMenuPanel");
         const open = panel.classList.toggle("open");
         event.currentTarget.setAttribute("aria-expanded", String(open));
@@ -72,7 +88,7 @@ export function initDeviceMenu() {
     });
     document.getElementById("questTopBarButton").addEventListener("click", event => {
         event.stopPropagation();
-        closeGloryPanel();
+        closeGloryPanel(); closeStatusPanel(); closeDeviceMenu();
         const panel = document.getElementById("questPanel");
         const open = panel.classList.toggle("is-open");
         event.currentTarget.setAttribute("aria-expanded", String(open));
@@ -80,12 +96,30 @@ export function initDeviceMenu() {
     });
     document.getElementById("gloryTopBarButton").addEventListener("click", event => {
         event.stopPropagation();
-        closeQuestPanel();
+        closeQuestPanel(); closeStatusPanel(); closeDeviceMenu();
         const panel = document.getElementById("gloryPanel");
         const open = panel.classList.toggle("is-open");
         event.currentTarget.setAttribute("aria-expanded", String(open));
         syncPopoverBackdrop();
     });
+    document.getElementById("statusTopBarButton").addEventListener("click", event => {
+        event.stopPropagation();
+        closeQuestPanel(); closeGloryPanel(); closeDeviceMenu();
+        const panel = document.getElementById("statusPanel");
+        const open = panel.classList.toggle("is-open");
+        event.currentTarget.setAttribute("aria-expanded", String(open));
+        syncPopoverBackdrop();
+    });
+    document.querySelectorAll("[data-status-tab]").forEach(button => button.addEventListener("click", () => {
+        const selected = button.dataset.statusTab;
+        document.querySelectorAll("[data-status-tab]").forEach(tab => {
+            const active = tab === button;
+            tab.classList.toggle("is-active", active);
+            tab.setAttribute("aria-selected", String(active));
+        });
+        document.getElementById("statusPlayerContent").hidden = selected !== "player";
+        document.getElementById("statusPoliceContent").hidden = selected !== "police";
+    }));
     document.getElementById("roomAdminMenuToggle").addEventListener("click", event => {
         event.stopPropagation();
         const submenu = document.getElementById("roomAdminSubmenu");
@@ -94,6 +128,7 @@ export function initDeviceMenu() {
     });
     document.getElementById("changeRoomMenuItem").addEventListener("click", showLobby);
     document.getElementById("startNewGameMenuItem").addEventListener("click", startNewGame);
+    document.getElementById("undoLastPhaseMenuItem").addEventListener("click", undoLastPhase);
     document.getElementById("invitePlayersMenuItem").addEventListener("click", showInviteDialog);
     document.getElementById("addDeviceAccountButton").addEventListener("click", showAddAccountDialog);
     document.getElementById("manageDeviceAccountsButton").addEventListener("click", showDeviceAccountsDialog);
@@ -108,6 +143,7 @@ export function initDeviceMenu() {
         if (!event.target.closest(".deviceMenu")) closeDeviceMenu();
         if (!event.target.closest(".questTopBar")) closeQuestPanel();
         if (!event.target.closest(".gloryTopBar")) closeGloryPanel();
+        if (!event.target.closest(".statusTopBar")) closeStatusPanel();
     });
     window.addEventListener("device-accounts-updated", refreshDeviceMenu);
     window.addEventListener("device-accounts-logged-out", () => {
@@ -140,9 +176,16 @@ function closeGloryPanel() {
     syncPopoverBackdrop();
 }
 
+function closeStatusPanel() {
+    document.getElementById("statusPanel")?.classList.remove("is-open");
+    document.getElementById("statusTopBarButton")?.setAttribute("aria-expanded", "false");
+    syncPopoverBackdrop();
+}
+
 function syncPopoverBackdrop() {
     const isOpen = document.getElementById("questPanel")?.classList.contains("is-open")
-        || document.getElementById("gloryPanel")?.classList.contains("is-open");
+        || document.getElementById("gloryPanel")?.classList.contains("is-open")
+        || document.getElementById("statusPanel")?.classList.contains("is-open");
     const backdrop = document.getElementById("topBarPopoverBackdrop");
     if (backdrop) backdrop.hidden = !isOpen;
 }
@@ -169,6 +212,7 @@ export function updateDeviceTopBar(currentPlayerID = null) {
         adminSubmenu.hidden = !isRoomAdmin;
         if (!isRoomAdmin) adminSubmenu.classList.remove("open");
     }
+    updateRoomPhaseUndo(currentUndoPhase);
 }
 
 export function updateRoomAdminState(roomID, adminPlayerID) {
@@ -176,10 +220,33 @@ export function updateRoomAdminState(roomID, adminPlayerID) {
     currentRoomAdminID = adminPlayerID == null ? null : Number(adminPlayerID);
     const questTopBar = document.getElementById("questTopBar");
     const gloryTopBar = document.getElementById("gloryTopBar");
+    const statusTopBar = document.getElementById("statusTopBar");
     if (questTopBar) questTopBar.hidden = currentRoomID === null;
     if (gloryTopBar) gloryTopBar.hidden = currentRoomID === null;
-    if (currentRoomID === null) { closeQuestPanel(); closeGloryPanel(); }
+    if (statusTopBar) statusTopBar.hidden = currentRoomID === null;
+    if (currentRoomID === null) { closeQuestPanel(); closeGloryPanel(); closeStatusPanel(); }
     updateDeviceTopBar(JSON.parse(localStorage.getItem("activePlayer") || "null"));
+}
+
+export function updateRoomPhaseUndo(undoPhase = null) {
+    currentUndoPhase = ["move", "hire"].includes(undoPhase?.phase) ? undoPhase : null;
+    const button = document.getElementById("undoLastPhaseMenuItem");
+    if (!button) return;
+    const isRoomAdmin = currentRoomID !== null && currentRoomAdminID !== null
+        && getDeviceAccounts().some(account => Number(account.playerID) === Number(currentRoomAdminID));
+    const labels = { move: "движение", hire: "наём" };
+    button.textContent = currentUndoPhase ? `Отменить фазу: ${labels[currentUndoPhase.phase]}` : "Отменить фазу";
+    button.hidden = !isRoomAdmin || !currentUndoPhase;
+}
+
+function undoLastPhase() {
+    const adminAccount = getDeviceAccounts().find(account => Number(account.playerID) === Number(currentRoomAdminID));
+    const playerID = Number(adminAccount?.playerID);
+    if (!currentRoomID || !playerID || !currentUndoPhase) return;
+    const labels = { move: "движения", hire: "найма" };
+    if (!window.confirm(`Отменить последнюю фазу ${labels[currentUndoPhase.phase]} и вернуть состояние к её началу?`)) return;
+    closeDeviceMenu();
+    sendtoServer("undoLastPhase", { roomID: currentRoomID, playerID }, playerID);
 }
 
 function startNewGame() {

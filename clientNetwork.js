@@ -45,6 +45,28 @@ function notifyAccountError(text) {
     window.dispatchEvent(new CustomEvent("device-account-error", { detail: text }));
 }
 
+function handleSessionRevoked(playerID, socket, reason = "") {
+    const id = Number(playerID);
+    if (id && (id === Number(primaryPlayerID) || socket === primarySocket)) {
+        notifyAccountError(reason === "primary-session-started"
+            ? "Основная сессия этого аккаунта открыта на другом устройстве. Здесь выполнен выход."
+            : "Аккаунт подключён из другой сессии. Здесь выполнен выход.");
+        logoutDeviceAccount(id);
+        return;
+    }
+    const savedAccount = getDeviceAccounts().find(account => Number(account.playerID) === id);
+    if (id && savedAccount) {
+        if (!savedAccount.primary) logoutDeviceAccount(id);
+        else {
+            if (socketsByPlayer.get(id) === socket) socketsByPlayer.delete(id);
+            if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) socket.close();
+        }
+        notifyAccountError(reason === "primary-session-started"
+            ? "Аккаунт стал основным на другом устройстве. Дополнительный вход здесь закрыт."
+            : "Аккаунт подключён из другой сессии. Дополнительный вход здесь закрыт.");
+    }
+}
+
 export function connectToServer() {
     if (primarySocket && (primarySocket.readyState === WebSocket.OPEN || primarySocket.readyState === WebSocket.CONNECTING)) return;
     console.log("Connecting primary account...");
@@ -56,6 +78,10 @@ export function connectToServer() {
     };
     primarySocket.onmessage = event => {
         const data = JSON.parse(event.data);
+        if (data.command === "sessionRevoked") {
+            handleSessionRevoked(Number(data.playerID ?? primaryPlayerID), primarySocket, data.reason);
+            return;
+        }
         client_AntwortFromServer(data, { playerID: primaryPlayerID, primary: true });
     };
     primarySocket.onclose = () => {
@@ -102,10 +128,20 @@ function openSecondarySocket(account) {
     const socket = new WebSocket(SERVER_SOCKET);
     let authenticated = false;
     socket.onopen = () => socket.send(JSON.stringify({
-        command: "authoriseOnServer", data: { token: account.token }
+        command: "authoriseOnServer", data: { token: account.token, sessionRole: "secondary" }
     }));
     socket.onmessage = event => {
         const input = JSON.parse(event.data);
+        if (input.command === "sessionRevoked") {
+            handleSessionRevoked(playerID, socket, input.reason);
+            return;
+        }
+        if (input.command === "sessionConflict") {
+            if (getDeviceAccounts().some(item => Number(item.playerID) === playerID)) logoutDeviceAccount(playerID);
+            notifyAccountError(`Аккаунт ${account.label ?? playerID} уже открыт как основной. Дополнительный вход закрыт.`);
+            if (socket.readyState === WebSocket.OPEN) socket.close();
+            return;
+        }
         if (input.command === "auth" && input.success) {
             authenticated = true;
             socketsByPlayer.set(playerID, socket);
@@ -136,7 +172,30 @@ export function addDeviceAccount(login, password) {
         const input = JSON.parse(event.data);
         if (input.command === "token") {
             context.token = input.token;
-            socket.send(JSON.stringify({ command: "authoriseOnServer", data: { token: input.token } }));
+            context.playerID = Number(input.playerID) || null;
+            if (context.playerID && getDeviceAccounts().some(item => Number(item.playerID) === context.playerID)) {
+                context.intentionalClose = true;
+                socket.close();
+                notifyAccountError("Этот аккаунт уже добавлен на устройство.");
+                return;
+            }
+            socket.send(JSON.stringify({ command: "authoriseOnServer", data: { token: input.token, sessionRole: "secondary" } }));
+            return;
+        }
+        if (input.command === "sessionConflict") {
+            context.intentionalClose = true;
+            socket.close();
+            notifyAccountError("Этот аккаунт уже используется как основной на другом устройстве. Дополнительный вход отменён.");
+            return;
+        }
+        if (input.command === "sessionRevoked") {
+            const revokedID = Number(input.playerID ?? context.playerID);
+            const wasSavedAccount = getDeviceAccounts().some(item => Number(item.playerID) === revokedID);
+            handleSessionRevoked(revokedID, socket, input.reason);
+            if (!wasSavedAccount) {
+                notifyAccountError("Вход как дополнительный аккаунт закрыт: игрок уже вошёл как основной на другом устройстве.");
+            }
+            if (socket.readyState === WebSocket.OPEN) socket.close();
             return;
         }
         if (input.command === "auth" && input.success) {
@@ -199,7 +258,7 @@ export function authoriseOnServer() {
         return;
     }
     if (primarySocket?.readyState === WebSocket.OPEN) {
-        primarySocket.send(JSON.stringify({ command: "authoriseOnServer", data: { token: playerToken } }));
+        primarySocket.send(JSON.stringify({ command: "authoriseOnServer", data: { token: playerToken, sessionRole: "primary" } }));
     }
 }
 
