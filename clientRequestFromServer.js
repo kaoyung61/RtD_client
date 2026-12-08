@@ -219,6 +219,15 @@ export async function client_AntwortFromServer(input, context = {}) {
         })); return;
         case "roomInviteSent": window.dispatchEvent(new CustomEvent("room-invite-sent", { detail: input })); return;
         case "roomState":   {return     gotRoomState(input.data);}
+        case "roomSettingsUpdated": {
+            const currentRoom = JSON.parse(localStorage.getItem("activeRoom") || "null");
+            if (currentRoom && Number(currentRoom.id) === Number(input.room?.id)) {
+                localStorage.setItem("activeRoom", JSON.stringify({ ...currentRoom, ...input.room }));
+                window.dispatchEvent(new CustomEvent("room-settings-updated", { detail: input }));
+                if (!input.membersChanged) sendtoServer("requestMapData", { mapName: input.room.map });
+            }
+            return;
+        }
         case "questHand": {
             const playerID = Number(context.playerID ?? JSON.parse(localStorage.getItem("activePlayer") || "null"));
             questHands.set(playerID, { roomID: Number(input.roomID), cards: input.cards ?? [],

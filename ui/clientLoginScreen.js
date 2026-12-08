@@ -234,22 +234,32 @@ function openRoomDialog(mode) {
 }
 
 window.addEventListener("available-maps", event => {
-    const select = document.querySelector("#roomMapInput");
-    if (!select) return;
     const maps = event.detail?.maps ?? [];
-    select.replaceChildren();
-    if (!maps.length) {
-        select.add(new Option("Нет доступных карт", ""));
-        select.disabled = true;
-        setRoomDialogMessage("На сервере пока нет доступных карт.");
-        return;
+    const createSelect = document.querySelector("#roomMapInput");
+    const settingsSelect = document.querySelector("#settingsMapInput");
+    if (createSelect) {
+        createSelect.replaceChildren();
+        if (!maps.length) {
+            createSelect.add(new Option("Нет доступных карт", ""));
+            createSelect.disabled = true;
+            setRoomDialogMessage("На сервере пока нет доступных карт.");
+        } else {
+            createSelect.add(new Option("Выберите карту", ""));
+            for (const map of maps) createSelect.add(new Option(map.name || ("Карта " + map.id), String(map.id)));
+            createSelect.disabled = false;
+        }
     }
-    select.add(new Option("Выберите карту", ""));
-    for (const map of maps) {
-        const option = new Option(map.name || ("Карта " + map.id), String(map.id));
-        select.add(option);
+    if (settingsSelect) {
+        const selectedName = settingsSelect.dataset.selectedName;
+        settingsSelect.replaceChildren();
+        if (!maps.length) settingsSelect.add(new Option("Нет доступных карт", ""));
+        else if (!maps.some(map => String(map.name) === String(selectedName))) settingsSelect.add(new Option("Выберите карту", ""));
+        for (const map of maps) {
+            const option = new Option(map.name || ("Карта " + map.id), String(map.id));
+            settingsSelect.add(option);
+            if (String(map.name) === String(selectedName)) option.selected = true;
+        }
     }
-    select.disabled = false;
 });
 
 function setRoomDialogMessage(text) {

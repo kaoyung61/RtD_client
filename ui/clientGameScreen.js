@@ -27,6 +27,8 @@ let lastShownGloryWinner = null;
 const shownBattleGloryAwards = new Set();
 const shownDoubleAttackGloryChoices = new Set();
 export let activeMapData;
+const territoryPolygons = new Map();
+const banditTokens = new Map();
 export async function createGameScreen(){
     const gameScreen = document.getElementById("gameScreen");
     if(!gameScreen){
@@ -224,7 +226,7 @@ function scalePolygonPoints(points, scaleFactor) {
 }
 
 function colorPolygon(terrID,r,g,b,a){
-	let terrPolygon=document.getElementById('t_'+terrID+'_plg');
+	let terrPolygon=territoryPolygons.get(Number(terrID)) ?? document.getElementById('t_'+terrID+'_plg');
 	if (!terrPolygon) return;
 	let colorPen="rgba("+r+", "+g+", "+b+", "+a/3+")";
 	let colorFill="rgba("+r+", "+g+", "+b+", "+a+")";
@@ -235,20 +237,17 @@ function colorPolygon(terrID,r,g,b,a){
 };
 
 function updateTerritory(territoryId, playerRGBcolor, banditsCount) {
-	const object = document.getElementById(`t_${territoryId}_bandit`);
+	const object = banditTokens.get(Number(territoryId)) ?? document.getElementById(`t_${territoryId}_bandit`);
 	if (!object) return;
-
-	const elements = object.querySelectorAll("circle, polygon, path");
-	if (!elements.length) return;
 
 	const colorFill = `rgba(${playerRGBcolor.r}, ${playerRGBcolor.g}, ${playerRGBcolor.b}, 1)`;
 	const brightness = (playerRGBcolor.r * 299 + playerRGBcolor.g * 587 + playerRGBcolor.b * 114) / 1000;
 	const contrastColor = brightness < 128 ? "white" : "black";
-
-	elements.forEach(element => {
+	for (const element of object.children) {
+		if (element.tagName.toLowerCase() === "text") continue;
 		element.setAttribute("fill", colorFill);
 		element.setAttribute("stroke", "black");
-	});
+	}
 
 	/*
     if (type === "boss" || type === "general") {
@@ -293,6 +292,7 @@ function createBanditToken(territoryId, x, y,size) {
 	g.appendChild(label);
 
 	svg.appendChild(g);
+    banditTokens.set(Number(territoryId), g);
 
 	//return g;
 }
@@ -399,6 +399,7 @@ function createGeneralToken(playerId, playerRGBcolor, size, index) {
 
 export function createMap(mapData) {
     activeMapData=mapData;
+    territoryPolygons.clear(); banditTokens.clear();
 
     document.getElementById("map-img").src = "img/MapImg/" + mapData.mapImage;
     let mapSize = mapData.mapSize;
@@ -452,13 +453,13 @@ export function createMap(mapData) {
 			polygon.setAttribute("stroke", "rgba(0, 0, 0, 0)"); // Прозрачный контур
 			polygon.setAttribute("stroke-width", "10"); // Толщина контура
 			polygon.addEventListener("click", event => {
-				console.info(`[MAP] Нажата территория ${territory.id}`);
 				event.stopPropagation();
 				polygonClick(Number(territory.id));
 			});
 
 			// Добавляем полигон в SVG после завершения обработки
 			svg.appendChild(polygon);
+            territoryPolygons.set(Number(territory.id), polygon);
 			//colorPolygon(territory.id, 0, 0, 0, 0);
     });
 
@@ -526,14 +527,14 @@ export function drawRoomState(territoriesState, playersState) {
     territoriesState.forEach(territory => {
         //update Banditcolor and Bandit count
         // // territory.owner: 0=nobody, -1=police 15, -2= police 30
-        const banditToken = document.getElementById(`t_${territory.id}_bandit`);
+        const banditToken = banditTokens.get(Number(territory.id));
         if (!banditToken) return;
         banditToken.style.display = "";
-        if (territory.owner === -1) {
+        if (Number(territory.owner) === -1) {
             updateTerritory(territory.id, policeColor, Number(territory.bandits) || 15);
-        } else if (territory.owner === -2){
+        } else if (Number(territory.owner) === -2){
             updateTerritory(territory.id, policeColor, Number(territory.bandits) || 30);
-        } else if (territory.owner === 0){
+        } else if (Number(territory.owner) === 0){
             updateTerritory(territory.id,noOneColor,"-");
             banditToken.style.display = "none";
         }else {
@@ -755,7 +756,9 @@ function renderGameStatus(player, stats) {
     const policeCount = territories.filter(item => Number(item.owner) === -1 || Number(item.owner) === -2).length;
     const playerCount = Math.max(1, Math.floor(Number(settings.initialPlayerCount)
         || new Set((settings.playerOrder ?? []).map(Number)).size || (activeGameState?.playersState?.length ?? 1)));
-    const defeatLimit = (3 * playerCount) - 1;
+    const configuredDefeatLimit = Number(settings.policeDefeatLimit);
+    const defeatLimit = settings.policeDefeatLimitMode === "manual" && Number.isFinite(configuredDefeatLimit)
+        ? Math.max(1, Math.floor(configuredDefeatLimit)) : (3 * playerCount) - 1;
     const raidThreshold = Math.max(1, Number(settings.policeRaid) || 5);
     const currentLevel = Math.max(0, Number(gameState.policeLevel) || 0);
     const remaining = Math.max(0, raidThreshold - currentLevel);
@@ -1158,7 +1161,7 @@ export function animation_moveGeneral(input) {
     const player = activeGameState?.playersState?.find(pl => Number(pl.id) === Number(input.playerID));
     const generalID = Number.isInteger(Number(input.generalIndex))
         ? Number(input.generalIndex)
-        : player?.generals?.findIndex(g => Number(g.pos) === Number(input.toTerrID));
+        : player?.generals?.findIndex(g => Number(g.pos) === Number(input.fromTerrID));
     const newGeneralPosition = activeMapData.territories.find(ter => Number(ter.id) === Number(input.toTerrID))?.generals;
     const generalToken = generalID >= 0 ? document.getElementById(`p_${player.id}_general_${generalID + 1}`) : null;
 
@@ -1190,9 +1193,10 @@ function animateSvgTranslation(element, start, end, duration) {
 }
 
 export function animation_moveBandits(input) {
-    const from = activeGameState.territoriesState.find(t => t.id === input.fromTerrID);
-    const to = activeGameState.territoriesState.find(t => t.id === input.toTerrID);
-    const player = activeGameState.playersState.find(p => Number(p.id) === Number(input.playerID));
+    const from = activeGameState?.territoriesState?.find(t => Number(t.id) === Number(input.fromTerrID));
+    const to = activeGameState?.territoriesState?.find(t => Number(t.id) === Number(input.toTerrID));
+    const player = activeGameState?.playersState?.find(p => Number(p.id) === Number(input.playerID));
+    if (!from || !to || !player) return;
 
     //from.bandits -= input.bandits;
     //from.activeBandits -= input.bandits;
@@ -1213,7 +1217,7 @@ export function animation_moveBandits(input) {
     const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
     const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
 
-    let playerRGBcolor =hexToRgb(player.color)
+    const playerRGBcolor = hexToRgb(player.color) ?? { r: 120, g: 120, b: 120 };
     const brightness = (playerRGBcolor.r * 299 + playerRGBcolor.g * 587 + playerRGBcolor.b * 114) / 1000;
     const contrastColor = brightness < 128 ? "white" : "black";
 
@@ -2623,15 +2627,17 @@ export function showHireWindow(hireInfo) {
 }
 
 export function animation_hireGeneral(gotHireInfo){
+    if (gotHireInfo?.hireGeneral !== true) return;
     //create General tocken
-    console.log(gotHireInfo);
-    let playerRGBcolor = hexToRgb(activeGameState.playersState.find(pl => pl.id === gotHireInfo.playerID).color);
-    let index = activeGameState.playersState.find(pl => pl.id === gotHireInfo.playerID).generals.length-1;
+    const player = activeGameState?.playersState?.find(pl => Number(pl.id) === Number(gotHireInfo.playerID));
+    if (!player?.generals?.length || !activeMapData) return;
+    const playerRGBcolor = hexToRgb(player.color) ?? {r: 120, g: 120, b: 120};
+    const index = player.generals.length - 1;
 
-    const id = `p_${gotHireInfo.playerID}_general_${index + 1}`;
-    let token = createGeneralToken(gotHireInfo.playerID, playerRGBcolor, markerSize*scale, index + 1);
-    const position = activeMapData.territories.find(ter => ter.id === gotHireInfo.terrID).generals;
-    //console.log(position);
+    const general = player.generals[index];
+    const position = activeMapData.territories.find(ter => Number(ter.id) === Number(general.pos))?.generals;
+    if (!position) return;
+    const token = createGeneralToken(player.id, playerRGBcolor, markerSize*scale, index + 1);
     token.setAttribute("transform", `translate(${position[0]*scale} ${position[1]*scale})`);
 
     //createGeneralToken(gotHireInfo.playerID, playerRGBcolor, size, index)
@@ -2639,10 +2645,10 @@ export function animation_hireGeneral(gotHireInfo){
 }
 
 export function animation_hireBandits(gotHireInfo){
-    console.log(gotHireInfo);
-    const toText = document.getElementById(`t_${gotHireInfo.terrID}_bandit`).querySelector("text");
-
-    if (toText) {toText.textContent = activeGameState.territoriesState.find(t => t.id === gotHireInfo.terrID).bandits;}
+    const token = document.getElementById(`t_${gotHireInfo.terrID}_bandit`);
+    const toText = token?.querySelector("text");
+    const territory = activeGameState?.territoriesState?.find(t => Number(t.id) === Number(gotHireInfo.terrID));
+    if (toText && territory) toText.textContent = String(territory.bandits);
 }
 /*
 ============================================================
@@ -2652,7 +2658,7 @@ export function animation_hireBandits(gotHireInfo){
 
 
 export function showAllTerrTarget(terrInfo){
-    let allNeighborTerrId = activeMapData.territories.find(item => item.id === terrInfo.id).neighbors;
+    let allNeighborTerrId = activeMapData?.territories?.find(item => Number(item.id) === Number(terrInfo.id))?.neighbors ?? [];
     allNeighborTerrId.forEach(neighborID => {colorPolygon(neighborID,0,0,0,0.5); });
 
 
