@@ -57,7 +57,7 @@ export async function createGameScreen(){
                 </div>
                 <div id="next-control">
                     <div id="GameStatus-text" aria-live="polite">Фаза</div>
-                    <button id="next-btn" class="bottom-btn gameModalButton" disabled>Next</button>
+                    <button id="next-btn" class="bottom-btn gameModalButton" disabled>Следующая фаза</button>
                 </div>
             </div>
 
@@ -146,30 +146,26 @@ export function showQuestCompletionPrompt(questCandidates, onAccept, onDecline, 
     }
     const question = document.createElement("p");
     question.textContent = candidates.length > 1
-        ? "Выберите один квест, который хотите засчитать и показать за этот ход."
+        ? "Отметьте квесты, которые хотите предъявить. По умолчанию выбраны все."
         : "Засчитать этот квест и получить очко славы?";
     const choices = document.createElement("div");
     choices.className = "questCompletionChoices";
-    let selectedIndex = candidates.length === 1 ? 0 : -1;
+    const selected = new Set(candidates.map((_, index) => index));
     candidates.forEach((candidate, index) => {
         const label = document.createElement("label");
         label.className = "questCompletionChoice";
-        const radio = document.createElement("input");
-        radio.type = "radio";
-        radio.name = "questCompletionChoice";
-        radio.value = String(index);
-        radio.checked = index === selectedIndex;
-        radio.addEventListener("change", () => {
-            if (radio.checked) {
-                selectedIndex = index;
-                accept.disabled = false;
-            }
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = true;
+        checkbox.addEventListener("change", () => {
+            if (checkbox.checked) selected.add(index);
+            else selected.delete(index);
         });
         const text = document.createElement("span");
         text.textContent = candidate.card?.definition?.text
             ?? candidate.questText
             ?? ("Квест " + (candidate.card?.questId ?? ""));
-        label.append(radio, text);
+        label.append(checkbox, text);
         choices.append(label);
     });
     const actions = document.createElement("div");
@@ -177,8 +173,7 @@ export function showQuestCompletionPrompt(questCandidates, onAccept, onDecline, 
     const accept = document.createElement("button");
     accept.type = "button";
     accept.className = "gameModalButton";
-    accept.textContent = "Засчитать выбранный";
-    accept.disabled = selectedIndex < 0;
+    accept.textContent = "Предъявить отмеченные";
     const decline = document.createElement("button");
     decline.type = "button";
     decline.className = "gameModalButton gameModalButtonSecondary";
@@ -195,7 +190,7 @@ export function showQuestCompletionPrompt(questCandidates, onAccept, onDecline, 
         callback?.();
     };
     accept.addEventListener("click", () => {
-        if (selectedIndex >= 0) close(() => onAccept?.(candidates[selectedIndex]));
+        close(() => onAccept?.([...selected].sort((a, b) => a - b).map(index => candidates[index])));
     });
     decline.addEventListener("click", () => close(onDecline));
     overlay.addEventListener("click", () => close(onDecline));
@@ -358,7 +353,7 @@ function createBossToken(playerId, playerRGBcolor,size) {
 	//return g;
 }
 
-function createGeneralToken(playerId, playerRGBcolor, size, index) {
+function createGeneralToken(playerId, playerRGBcolor, size, index, { police = false } = {}) {
     const svg = document.getElementById("polygonSvg");
     const id = `p_${playerId}_general_${index}`;
 
@@ -381,7 +376,7 @@ function createGeneralToken(playerId, playerRGBcolor, size, index) {
     const shape = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
     const points = [[0,-hexSize],[hexSize*.866,-hexSize*.5],[hexSize*.866,hexSize*.5],[0,hexSize],[-hexSize*.866,hexSize*.5],[-hexSize*.866,-hexSize*.5]];
     shape.setAttribute("points", points.map(p => p.join(",")).join(" "));
-    shape.setAttribute("fill", `rgb(${playerRGBcolor.r},${playerRGBcolor.g},${playerRGBcolor.b})`);
+    shape.setAttribute("fill", police ? "black" : `rgb(${playerRGBcolor.r},${playerRGBcolor.g},${playerRGBcolor.b})`);
     shape.setAttribute("stroke", "black");
     shape.setAttribute("stroke-width", "2");
 
@@ -389,6 +384,7 @@ function createGeneralToken(playerId, playerRGBcolor, size, index) {
     label.setAttribute("text-anchor", "middle");
     label.setAttribute("dominant-baseline", "central");
     label.setAttribute("font-size", size * .8);
+    if (police) label.setAttribute("fill", "white");
     label.textContent = "G";
 
     g.append(circle, shape, label);
@@ -544,6 +540,35 @@ export function drawRoomState(territoriesState, playersState) {
         }
     });
 
+    // Police generals are fixed black leaders stationed on police territories.
+    const activePoliceTerritories = new Set(territoriesState
+        .filter(territory => (Number(territory.owner) === -1 || Number(territory.owner) === -2)
+        )
+        .map(territory => Number(territory.id)));
+    territoriesState.forEach(territory => {
+        const tokenID = `t_${territory.id}_police_general`;
+        if (!activePoliceTerritories.has(Number(territory.id))) {
+            document.getElementById(tokenID)?.remove();
+            return;
+        }
+        const position = activeMapData?.territories.find(item => Number(item.id) === Number(territory.id))?.generals;
+        if (!position) return;
+        let token = document.getElementById(tokenID);
+        if (!token) token = createGeneralToken(`police_${territory.id}`, { r: 0, g: 0, b: 0 }, markerSize * scale, "station", { police: true });
+        token.id = tokenID;
+        token.setAttribute("transform", `translate(${position[0] * scale} ${position[1] * scale})`);
+        token.style.display = "";
+    });
+    playersState.forEach(player => {
+        const color = hexToRgb(player.color ?? "#777777");
+        if (!color) return;
+        const boss = document.getElementById(`p_${player.id}_boss`);
+        if (boss) boss.querySelector("polygon")?.setAttribute("fill", `rgb(${color.r},${color.g},${color.b})`);
+        document.querySelectorAll(`[id^="p_${player.id}_general_"] polygon`).forEach(shape => {
+            shape.setAttribute("fill", `rgb(${color.r},${color.g},${color.b})`);
+        });
+    });
+
     //console.log(playersState);
     //update BossTocken and General Tocken
     const playerOrder = activeGameState?.gameSettings?.playerOrder ?? [];
@@ -646,6 +671,7 @@ function orderUnitLayers(playersState = []) {
     playersState.forEach(player => {
         document.querySelectorAll(`[id^="p_${player.id}_general_"]`).forEach(token => svg.appendChild(token));
     });
+    document.querySelectorAll('[id$="_police_general"]').forEach(token => svg.appendChild(token));
     const banditLayer = document.getElementById("prisonBanditTokens");
     if (banditLayer) svg.appendChild(banditLayer);
 }
@@ -824,10 +850,27 @@ export function updateGameStatusText(playerText) {
         }
     }
     const localPlayerIDs = new Set(getDeviceAccounts().map(account => Number(account.playerID)));
+    const selectedPlayerID = Number(JSON.parse(localStorage.getItem("activePlayer") || "null"));
+    const devicePlayer = players.find(item => Number(item.id) === selectedPlayerID)
+        ?? players.find(item => localPlayerIDs.has(Number(item.id)));
+    const deviceStatus = document.querySelector(".deviceTopBarStatus");
+    if (deviceStatus) deviceStatus.textContent = devicePlayer ? `Игрок: ${devicePlayer.name}` : "";
     const setupPending = Boolean(gameState?.setup && gameState.setup.stage !== "complete");
     const gameFinished = Boolean(gameState?.gameResult || gameState?.gloryWinner);
     if (nextButton) {
         nextButton.disabled = !activePlayer || !localPlayerIDs.has(Number(activePlayer.id)) || setupPending || gameFinished;
+        if (gameFinished) {
+            nextButton.textContent = "";
+        } else {
+            const phaseOrder = activeGameState?.gameSettings?.phaseOrder ?? ["balance", "move", "attack", "police", "hire"];
+            const phaseIndex = typeof gameState?.activePhase === "number"
+                ? gameState.activePhase : phaseOrder.indexOf(gameState?.activePhase);
+            const nextPhase = phaseIndex >= 0 ? phaseOrder[phaseIndex + 1] : null;
+            const phaseLabels = { balance: "Баланс", move: "Движение", attack: "Атака", police: "Полиция", hire: "Наём", setup: "Расстановка" };
+            nextButton.textContent = !setupPending && phaseIndex === phaseOrder.length - 1
+                ? "Завершить свой ход"
+                : nextPhase ? `Следующая фаза: ${phaseLabels[nextPhase] ?? nextPhase}` : "Следующая фаза";
+        }
     }
     if (gameState?.gameResult || gameState?.gloryWinner) {
         const result = gameState.gameResult;
@@ -835,7 +878,7 @@ export function updateGameStatusText(playerText) {
         const label = result?.type === "police_overrun" ? "поражение: полиции слишком много"
             : winner?.playerName ?? `победил игрок ${winner?.playerID}`;
         if (gameStatusText) {
-            gameStatusText.textContent = `Игра завершена · ${label}`;
+            gameStatusText.textContent = devicePlayer ? `Игрок: ${devicePlayer.name}` : "";
             gameStatusText.style.color = players.find(item => Number(item.id) === Number(winner?.playerID))?.color || "var(--jbg-gold)";
         }
         return;
@@ -845,9 +888,7 @@ export function updateGameStatusText(playerText) {
     const phaseLabels = { balance: "Баланс", move: "Движение", attack: "Атака", police: "Полиция", hire: "Наём", setup: "Расстановка" };
     const phaseLabel = gameState?.activePhase !== undefined ? (phaseLabels[phase] ?? phase ?? "Ход") : "Ход";
     const setupInProgress = Boolean(gameState?.setup && gameState.setup.stage !== "complete");
-    const label = setupInProgress && playerText
-        ? playerText
-        : activePlayer ? `${activePlayer.name} · ${phaseLabel}` : playerText || phaseLabel;
+    const label = devicePlayer ? `Игрок: ${devicePlayer.name}` : "";
     if (gameStatusText) {
         gameStatusText.textContent = label;
         gameStatusText.style.color = activePlayer?.color || "var(--jbg-gold)";
@@ -984,6 +1025,8 @@ export function showBalanceWindow(gotMoneyInfo) {
     modal.id = "balanceWindow";
     modal.className = "modalWindow balanceWindow";
 
+    const balancePlayer = activeGameState?.playersState?.find(item => Number(item.id) === Number(gotMoneyInfo.playerID))
+        ?? activeGameState?.playersState?.find(item => Number(item.id) === Number(activeGameState?.gameState?.activePlayer));
     const territoryIncome = gotMoneyInfo.playerTerritories * activeGameState.gameSettings.prices.territoriesPrice;
     const monopolyIncome = gotMoneyInfo.playerMonopoly * activeGameState.gameSettings.prices.monopolyPrice;
     const legalIncome = Number(gotMoneyInfo.legalIncome ?? 200);
@@ -996,7 +1039,8 @@ export function showBalanceWindow(gotMoneyInfo) {
         `${amount > 0 ? "+" : ""}${amount.toLocaleString("ru-RU")} 000 $`;
 
     modal.innerHTML = `
-        <div class="moveWindowTitle">Баланс за ход</div>
+        <div class="moveWindowTitle">Баланс игрока ${balancePlayer?.name ?? `Игрок ${gotMoneyInfo.playerID ?? activeGameState?.gameState?.activePlayer ?? ""}`}</div>
+        <div class="balanceTurnPlayer">Сейчас ходит: ${balancePlayer?.name ?? `игрок ${gotMoneyInfo.playerID ?? activeGameState?.gameState?.activePlayer ?? ""}`}</div>
 
         <div class="balanceRows">
             <div class="balanceRow">
@@ -2689,36 +2733,7 @@ export function showWageLossTargets(territoryIDs = [], remaining = 0, playerID =
         polygon.setAttribute("pointer-events", "all");
         svg?.appendChild(polygon);
     });
-    showMapSelectionHint(`Нужно убрать ещё ${remaining} бандитов. Кликните по своей территории с бандитами.`);
-}
-
-export function showWageLossPicker(maximum, onConfirm) {
-    document.getElementById("wageLossPickerOverlay")?.remove();
-    document.getElementById("wageLossPickerWindow")?.remove();
-    const overlay = document.createElement("div");
-    overlay.id = "wageLossPickerOverlay";
-    overlay.setAttribute("aria-hidden", "true");
-    const modal = document.createElement("section");
-    modal.id = "wageLossPickerWindow";
-    modal.setAttribute("role", "dialog");
-    modal.setAttribute("aria-modal", "true");
-    modal.setAttribute("aria-label", "Сколько бандитов снять");
-    modal.innerHTML = `<div class="moveWindowTitle">Сколько бандитов снять?</div>
-        <div class="balanceRow"><span>Количество</span><strong id="wageLossCount">1</strong></div>
-        <input id="wageLossSlider" type="range" min="1" max="${Math.max(1, maximum)}" value="1">
-        <button type="button" id="wageLossConfirm">Снять</button>`;
-    const close = () => { overlay.remove(); modal.remove(); };
-    const slider = modal.querySelector("#wageLossSlider");
-    slider.addEventListener("input", () => { modal.querySelector("#wageLossCount").textContent = slider.value; });
-    overlay.addEventListener("click", close);
-    modal.addEventListener("click", event => event.stopPropagation());
-    modal.querySelector("#wageLossConfirm").addEventListener("click", () => {
-        const count = Number(slider.value);
-        close();
-        onConfirm(count);
-    });
-    document.body.append(overlay, modal);
-    console.info("[WAGE LOSS] Окно выбора количества открыто", { maximum });
+    showMapSelectionHint(`Нужно убрать ещё ${remaining} бандитов. Снимайте по одному с территории с наибольшим числом бандитов. При равенстве выберите, с какой начать.`);
 }
 
 export function showInitialSetupTargets(territoryIDs = [], playerID) {

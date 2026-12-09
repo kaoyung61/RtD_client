@@ -489,47 +489,6 @@
     z-index: 999;
 }
 
-#wageLossPickerOverlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.72);
-    z-index: 1100;
-}
-
-#wageLossPickerWindow {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: min(360px, calc(100vw - 40px));
-    box-sizing: border-box;
-    padding: 22px;
-    color: #f4ead2;
-    background: #252525;
-    border: 1px solid #8b7652;
-    border-radius: 10px;
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65);
-    z-index: 1101;
-}
-
-#wageLossPickerWindow input[type="range"] {
-    display: block;
-    width: 100%;
-    margin: 18px 0;
-    accent-color: #d5b46c;
-}
-
-#wageLossConfirm {
-    display: block;
-    min-width: 120px;
-    margin: 0 auto;
-    padding: 9px 16px;
-    color: #f4ead2;
-    background: #51432e;
-    border: 1px solid #a38a5d;
-    border-radius: 6px;
-    cursor: pointer;
-}
 
 #balanceWindow {
     position: fixed;
@@ -551,6 +510,13 @@
     display: grid;
     gap: 12px;
     margin-bottom: 22px;
+}
+
+.balanceTurnPlayer {
+    margin: -8px 0 14px;
+    color: #e7ca8d;
+    text-align: center;
+    font-weight: 650;
 }
 
 .balanceRow {

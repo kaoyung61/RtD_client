@@ -26,8 +26,8 @@ const questHands = new Map();
 const submittedQuestClaims = new Set();
 const promptedQuestCompletions = new Set();
 const declinedQuestCompletions = new Set();
-const completedQuestTurns = new Set();
 const pendingQuestTurns = new Set();
+const pendingQuestPromptChoices = new Map();
 const questPromptQueue = [];
 let questPromptActive = false;
 let questPromptTimer = null;
@@ -59,12 +59,13 @@ function questPromptKey(roomID, playerID, turnSerial, instanceId, deckId = "") {
     return questTurnKey(roomID, playerID, turnSerial, deckId) + ":" + String(instanceId);
 }
 
-function submitQuestClaim(playerID, card, eventId = null, turnSerial = null, deckId = null) {
-    const key = String(playerID) + ":" + String(card.instanceId) + ":" + String(eventId ?? "state") + ":" + String(turnSerial ?? "");
+function submitQuestClaim(playerID, candidates, turnSerial = null, deckId = null) {
+    const claims = candidates.map(candidate => ({ instanceId: candidate.card.instanceId, eventId: candidate.eventId ?? null }));
+    const key = String(playerID) + ":" + claims.map(claim => claim.instanceId).join(",") + ":" + String(turnSerial ?? "");
     if (submittedQuestClaims.has(key)) return false;
     submittedQuestClaims.add(key);
     const room = JSON.parse(localStorage.getItem("activeRoom") || "null");
-    if (!room || !sendtoServer("claimQuest", { roomID: room.id, instanceId: card.instanceId, eventId, turnSerial, deckId }, Number(playerID))) {
+    if (!room || !sendtoServer("claimQuest", { roomID: room.id, claims, turnSerial, deckId }, Number(playerID))) {
         submittedQuestClaims.delete(key);
         return false;
     }
@@ -81,7 +82,10 @@ function showNextQuestPrompt() {
     if (questPromptActive) return;
     while (questPromptQueue.length) {
         const candidate = questPromptQueue.shift();
-        if (completedQuestTurns.has(candidate.turnKey) || pendingQuestTurns.has(candidate.turnKey)) continue;
+        if (pendingQuestTurns.has(candidate.turnKey)) {
+            questPromptQueue.unshift(candidate);
+            return;
+        }
         const activeRoomID = Number(JSON.parse(localStorage.getItem("activeRoom") || "null")?.id);
         if (activeRoomID !== candidate.roomID) continue;
         const choices = [candidate];
@@ -91,18 +95,27 @@ function showNextQuestPrompt() {
         }
         questPromptActive = true;
         showQuestCompletionPrompt(choices, selected => {
-            if (!selected) return;
+            if (!selected?.length) return;
             pendingQuestTurns.add(candidate.turnKey);
-            removeQueuedQuestPrompts(candidate.turnKey);
-            if (!submitQuestClaim(selected.playerID, selected.card, selected.eventId, selected.turnSerial, selected.deckId)) {
+            const selectedKeys = new Set(selected.map(choice => choice.promptKey));
+            const remainingChoices = choices.filter(choice => !selectedKeys.has(choice.promptKey));
+            if (remainingChoices.length) pendingQuestPromptChoices.set(candidate.turnKey, remainingChoices);
+            for (let index = questPromptQueue.length - 1; index >= 0; index--) {
+                if (selectedKeys.has(questPromptQueue[index].promptKey)) questPromptQueue.splice(index, 1);
+            }
+            if (!submitQuestClaim(candidate.playerID, selected, candidate.turnSerial, candidate.deckId)) {
                 pendingQuestTurns.delete(candidate.turnKey);
-                for (const choice of choices) promptedQuestCompletions.delete(choice.promptKey);
+                pendingQuestPromptChoices.delete(candidate.turnKey);
+                for (const choice of selected) promptedQuestCompletions.delete(choice.promptKey);
                 const status = document.getElementById("questPanelStatus");
                 if (status) status.textContent = "Не удалось отправить выполнение квеста. Попробуйте ещё раз.";
-                questPromptQueue.unshift(...choices);
+                questPromptQueue.unshift(...selected, ...remainingChoices);
+                questPromptActive = false;
+                scheduleNextQuestPrompt();
+                return;
             }
             questPromptActive = false;
-            scheduleNextQuestPrompt();
+            // Wait for the server response before prompting for more cards in this turn.
         }, () => {
             for (const choice of choices) declinedQuestCompletions.add(choice.promptKey);
             questPromptActive = false;
@@ -125,8 +138,7 @@ function offerQuestCompletion(playerID, card, eventId, turnSerial, roomID, deckI
     if (!Number.isInteger(serial) || serial < 1) return;
     const turnKey = questTurnKey(roomID, playerID, serial, deckId);
     const promptKey = questPromptKey(roomID, playerID, serial, card.instanceId, deckId);
-    if (completedQuestTurns.has(turnKey) || pendingQuestTurns.has(turnKey)
-        || declinedQuestCompletions.has(promptKey) || promptedQuestCompletions.has(promptKey)) return;
+    if (declinedQuestCompletions.has(promptKey) || promptedQuestCompletions.has(promptKey)) return;
     promptedQuestCompletions.add(promptKey);
     const playerName = activeGameState?.playersState?.find(player => Number(player.id) === Number(playerID))?.name;
     questPromptQueue.push({ roomID: Number(roomID), playerID: Number(playerID), turnSerial: serial,
@@ -251,9 +263,13 @@ export async function client_AntwortFromServer(input, context = {}) {
                 const deckId = input.requestDeckId ?? input.deckId ?? questHands.get(playerID)?.deckId;
                 const turnKey = questTurnKey(roomID, playerID, input.turnSerial, deckId);
                 pendingQuestTurns.delete(turnKey);
-                if (input.instanceId) promptedQuestCompletions.delete(questPromptKey(roomID, playerID, input.turnSerial, input.instanceId, deckId));
-                if (input.ok || input.reason === "turnLimit") completedQuestTurns.add(turnKey);
-                if (!input.ok || input.reason === "turnLimit") {
+                const remainingChoices = pendingQuestPromptChoices.get(turnKey) ?? [];
+                pendingQuestPromptChoices.delete(turnKey);
+                if (input.ok && remainingChoices.length) questPromptQueue.push(...remainingChoices);
+                for (const instanceId of input.instanceIds ?? [input.instanceId]) {
+                    if (instanceId) promptedQuestCompletions.delete(questPromptKey(roomID, playerID, input.turnSerial, instanceId, deckId));
+                }
+                if (!input.ok) {
                     for (let index = questPromptQueue.length - 1; index >= 0; index--) {
                         if (questPromptQueue[index].turnKey === turnKey) questPromptQueue.splice(index, 1);
                     }
@@ -263,7 +279,7 @@ export async function client_AntwortFromServer(input, context = {}) {
             maybeClaimGameVictory();
             const status = document.getElementById("questPanelStatus");
             if (status) status.textContent = input.ok
-                ? "Квест засчитан · +" + (input.award?.amount ?? 1) + " очко славы."
+                ? `Засчитано квестов: ${(input.awards ?? []).length || 1} · +${(input.awards ?? []).reduce((sum, item) => sum + (Number(item.award?.amount) || 0), Number(input.award?.amount) || 0)} очков славы.`
                 : (input.text ?? "Квест пока не засчитан.");
             scheduleNextQuestPrompt();
             return;

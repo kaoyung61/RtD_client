@@ -9,7 +9,7 @@ import {    activeMapData,
             showHireWindow, animation_hireBandits, animation_hireGeneral,
             showAllTerrTarget,
             clearAllTerrTarget, showBattleRetreatTargets, showPrisonReleaseTargets, showInitialSetupTargets,
-            showInitialSetupPrompt, closeInitialSetupPrompt, showWageLossTargets, showWageLossPicker,
+            showInitialSetupPrompt, closeInitialSetupPrompt, showWageLossTargets,
             showPrisonNotice, showDoubleAttackGloryChoice } from "./ui/clientGameScreen.js";
 
 import { sendtoServer, getDeviceAccounts } from "./clientNetwork.js";
@@ -23,6 +23,7 @@ export let moveInfo = {};
 export let attackInfo = {};
 export let hireArchive = [];
 const pendingVictoryClaims = new Set();
+const policeAutoRollRequests = new Set();
 
 export function maybeClaimGameVictory(awardOrder = []) {
     const state = activeGameState?.gameState;
@@ -119,12 +120,20 @@ export function beginWageLossSelection(info) {
         console.info("[WAGE LOSS] Выбор не активирован для этого клиента", { playerID, localPlayerID: myPlayerInfo?.id, localIDs: [...localIDs] });
         return;
     }
-    wageLossSelection = { roomID: Number(info.roomID ?? activeGameState.roomID ?? activeGameState.id), remaining: Number(info.remaining) || 0, playerID };
+    wageLossSelection = { roomID: Number(info.roomID ?? activeGameState.roomID ?? activeGameState.id), remaining: Number(info.remaining) || 0,
+        playerID, lastTerritoryID: info.lastTerritoryID == null ? null : Number(info.lastTerritoryID) };
     console.info("[WAGE LOSS] Режим снятия активирован", wageLossSelection);
     document.getElementById("balanceOverlay")?.remove();
     document.getElementById("balanceWindow")?.remove();
-    const targets = (activeGameState.territoriesState ?? []).filter(t => Number(t.owner) === wageLossSelection.playerID
-        && Number(t.bandits) > 0).map(t => Number(t.id));
+    const owned = (activeGameState.territoriesState ?? []).filter(t => Number(t.owner) === wageLossSelection.playerID
+        && Number(t.bandits) > 0);
+    const maximumBandits = Math.max(0, ...owned.map(t => Number(t.bandits) || 0));
+    const maximumTerritories = owned.filter(t => Number(t.bandits) === maximumBandits);
+    const available = maximumTerritories.length > 1
+        && maximumTerritories.some(t => Number(t.id) !== Number(wageLossSelection.lastTerritoryID))
+        ? maximumTerritories.filter(t => Number(t.id) !== Number(wageLossSelection.lastTerritoryID))
+        : maximumTerritories;
+    const targets = available.map(t => Number(t.id));
     showWageLossTargets(targets, wageLossSelection.remaining, wageLossSelection.playerID);
 }
 
@@ -140,6 +149,7 @@ export function applyWageLossUpdate(info) {
         clearAllTerrTarget();
     } else if (wageLossSelection && Number(info.playerID) === wageLossSelection.playerID) {
         wageLossSelection.remaining = Number(info.remaining) || 0;
+        wageLossSelection.lastTerritoryID = info.lastTerritoryID == null ? wageLossSelection.lastTerritoryID : Number(info.lastTerritoryID);
     }
     const localPlayer = activeGameState.playersState?.find(item => Number(item.id) === Number(myPlayerInfo?.id));
     if (localPlayer) { myPlayerInfo = localPlayer; updateBossPanel(localPlayer); }
@@ -269,6 +279,7 @@ window.addEventListener("room-settings-updated", event => {
     activeGameState.roomMap = update.room.map;
     updateRoomAdminState(update.room.id, update.room.adminPlayerID, update.gameSettings,
         activeGameState.playersState, activeGameState.gameState, update.nextGameConfig);
+    drawRoomState(activeTerritoriesState ?? activeGameState.territoriesState, activeGameState.playersState);
 });
 
 export function applyRoomDelta(info) {
@@ -421,18 +432,20 @@ function resolvedActivePhase() {
 export function territoryOnClick(terrID) {
     if (wageLossSelection) {
         const territory = activeTerritoriesState?.find(item => Number(item.id) === Number(terrID));
-        if (!territory || Number(territory.owner) !== wageLossSelection.playerID || Number(territory.bandits) < 1) {
-            return showMapSelectionHint("Кликните по своей территории с бандитами, чтобы снять их с игры.");
+        const owned = (activeTerritoriesState ?? []).filter(item => Number(item.owner) === wageLossSelection.playerID && Number(item.bandits) > 0);
+        const maximumBandits = Math.max(0, ...owned.map(item => Number(item.bandits) || 0));
+        const maximumTerritories = owned.filter(item => Number(item.bandits) === maximumBandits);
+        const available = maximumTerritories.length > 1
+            && maximumTerritories.some(item => Number(item.id) !== Number(wageLossSelection.lastTerritoryID))
+            ? maximumTerritories.filter(item => Number(item.id) !== Number(wageLossSelection.lastTerritoryID))
+            : maximumTerritories;
+        if (!territory || !available.some(item => Number(item.id) === Number(territory.id))) {
+            return showMapSelectionHint("Выберите подсвеченную территорию с наибольшим числом бандитов.");
         }
-        const territoryBandits = Number(territory.bandits) || 0;
-        const removableHere = territoryBandits === 1 ? 1 : territoryBandits - 1;
-        const max = Math.min(removableHere, wageLossSelection.remaining);
-        showWageLossPicker(max, count => {
-            const request = { roomID: wageLossSelection.roomID, territoryID: Number(terrID), bandits: count };
-            const sent = sendtoServer("chooseWageLoss", request, wageLossSelection.playerID);
-            console.info("[WAGE LOSS] Отправлен выбор снятия", { request, sent });
-            if (!sent) showMapSelectionHint("Нет WebSocket-соединения для активного игрока.");
-        });
+        const request = { roomID: wageLossSelection.roomID, territoryID: Number(terrID), bandits: 1 };
+        const sent = sendtoServer("chooseWageLoss", request, wageLossSelection.playerID);
+        console.info("[WAGE LOSS] Отправлен выбор снятия", { request, sent });
+        if (!sent) showMapSelectionHint("Нет WebSocket-соединения для активного игрока.");
         return;
     }
     if (doubleAttackDraft) {
@@ -921,6 +934,13 @@ export function beginBattleMapChoice(battle, myPlayerId) {
 
 export function handleBattleUpdate(battle) {
     showBattleWindow(battle, myPlayerInfo?.id);
+    if (battle?.policeDefender && battle.status === "await_rolls") {
+        const key = `${battle.id}:${battle.rounds?.length ?? 0}`;
+        if (policeAutoRollRequests.has(key)) return;
+        policeAutoRollRequests.add(key);
+        const sent = sendtoServer("battleRoll", { roomID: battle.roomID }, battle.attackerID);
+        if (!sent) policeAutoRollRequests.delete(key);
+    }
 }
 
 

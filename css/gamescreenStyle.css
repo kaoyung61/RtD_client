@@ -267,6 +267,13 @@ p {
     cursor: not-allowed;
 }
 
+#next-btn:disabled:empty {
+    color: #b7b7b7;
+    background: #555;
+    border-color: #777;
+    opacity: .62;
+}
+
 
 
 

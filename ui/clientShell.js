@@ -18,6 +18,7 @@ export function initDeviceMenu() {
     const bar = document.createElement("header");
     bar.id = "deviceTopBar";
     bar.innerHTML = `
+        <div class="deviceTopBarStatus" aria-live="polite"></div>
         <div class="deviceTopBarButtons">
         <div id="statusTopBar" class="questTopBar statusTopBar" hidden>
             <button type="button" id="statusTopBarButton" aria-expanded="false" aria-controls="statusPanel">Состояние</button>
@@ -55,9 +56,9 @@ export function initDeviceMenu() {
                     <button type="button" id="logoutDeviceAccountButton">Выйти</button>
                     <button type="button" id="logoutAllDeviceAccountsButton">Выйти со всех</button>
                 </div>
-                <button type="button" id="deviceSettingsButton" hidden>Настройки комнаты</button>
                 <button type="button" id="roomAdminMenuToggle" aria-expanded="false" hidden>Администрирование <span>›</span></button>
                 <div class="deviceAccountsSubmenu" id="roomAdminSubmenu" hidden>
+                    <button type="button" id="deviceSettingsButton">Настройки комнаты</button>
                     <button type="button" id="startNewGameMenuItem">Начать новую игру</button>
                     <button type="button" id="undoLastPhaseMenuItem" hidden>Отменить фазу</button>
                     <button type="button" id="invitePlayersMenuItem">Пригласить игроков</button>
@@ -234,8 +235,6 @@ export function updateDeviceTopBar(currentPlayerID = null) {
     const adminToggle = document.getElementById("roomAdminMenuToggle");
     const adminSubmenu = document.getElementById("roomAdminSubmenu");
     if (adminToggle) adminToggle.hidden = !isRoomAdmin;
-    const settingsButton = document.getElementById("deviceSettingsButton");
-    if (settingsButton) settingsButton.hidden = !isRoomAdmin;
     if (adminSubmenu) {
         adminSubmenu.hidden = !isRoomAdmin;
         if (!isRoomAdmin) adminSubmenu.classList.remove("open");
@@ -283,7 +282,7 @@ function undoLastPhase() {
     const playerID = Number(adminAccount?.playerID);
     if (!currentRoomID || !playerID || !currentUndoPhase) return;
     const labels = { move: "движения", hire: "найма" };
-    if (!window.confirm(`Отменить последнюю фазу ${labels[currentUndoPhase.phase]} и вернуть состояние к её началу?`)) return;
+    if (!window.confirm(`Отменить текущую фазу ${labels[currentUndoPhase.phase]} и вернуть состояние к её началу?`)) return;
     closeDeviceMenu();
     sendtoServer("undoLastPhase", { roomID: currentRoomID, playerID }, playerID);
 }
@@ -458,7 +457,7 @@ function showRoomSettings() {
         <fieldset><legend>Комната</legend>
             <label>Название<input id="settingsRoomName" maxlength="40" required value="${escapeAttr(roomSettings.name ?? room.name ?? "")}"></label>
             <label>Карта<select id="settingsMapInput" required><option value="">Загружаем карты…</option></select></label>
-            <label>Максимум игроков<select id="settingsMaxPlayers">${Array.from({ length: 7 }, (_, index) => {
+            <label>Максимум играющих<select id="settingsMaxPlayers">${Array.from({ length: 7 }, (_, index) => {
                 const count = index + 2; return `<option value="${count}" ${count === Number(roomSettings.maxPlayers ?? room.maxPlayers) ? "selected" : ""}>${count}</option>`;
             }).join("")}</select></label>
             <label>Новый пароль комнаты<input id="settingsNewPassword" type="password" maxlength="128" autocomplete="new-password" placeholder="Пусто — оставить текущий"></label>
@@ -466,6 +465,7 @@ function showRoomSettings() {
         </fieldset>
         <fieldset><legend>Порядок игры</legend>
             <label>Очередь ходов<select id="settingsPlayerOrderMode"><option value="manual">Вручную</option><option value="random">Случайно при запуске</option></select></label>
+            <p class="settingsHint">Максимум задаёт число играющих. В комнату могут войти все желающие. Отметьте участников следующей игры; нажмите на имя, чтобы сразу изменить цвет жетона на карте.</p>
             <ol id="settingsPlayerOrder" class="settingsOrderList"></ol>
             <label>Стартовые территории<select id="settingsStartingTerritoryMode"><option value="random">Раздать случайно</option><option value="playerChoice">Выбирают игроки</option></select></label>
             <p class="settingsHint">После стартовой территории игроки по очереди расставят бандитов, генералов и боссов.</p>
@@ -475,6 +475,12 @@ function showRoomSettings() {
             <label>Стартовые бандиты на игрока<input id="settingsInitialBandits" type="number" min="1" max="500" step="1" required value="${escapeAttr(settings.initialBandits ?? 20)}"></label>
         </fieldset>
         <fieldset><legend>Полиция</legend>
+            <div class="settingsPoliceDepartmentRules" role="radiogroup" aria-label="Правило полиции при уничтожении департамента">
+                <label><input type="radio" name="settingsPoliceDepartmentCaptureRule" value="none"><span><strong>Без реакции полиции</strong><small>Уничтожение департамента не вызывает дополнительных эффектов. Участки появляются по обычным правилам.</small></span></label>
+                <label><input type="radio" name="settingsPoliceDepartmentCaptureRule" value="random_territory"><span><strong>Участок на случайной территории</strong><small>После уничтожения департамента участок появляется на случайной другой территории карты, даже если она занята. Находящиеся там бандиты отправляются в тюрьму по обычным правилам.</small></span></label>
+                <label><input type="radio" name="settingsPoliceDepartmentCaptureRule" value="same_district_other_territory"><span><strong>Участок в том же районе</strong><small>После уничтожения департамента участок появляется на случайной другой территории того же района, даже если она занята. Находящиеся там бандиты отправляются в тюрьму по обычным правилам.</small></span></label>
+                <label><input type="radio" name="settingsPoliceDepartmentCaptureRule" value="replace_on_territory"><span><strong>Участок на месте департамента</strong><small>Департамент заменяется участком, а все оставшиеся на территории бандиты отправляются в тюрьму.</small></span></label>
+            </div>
             ${numberSettingMarkup("Количество департаментов", "settingsPoliceDepartments", settings.policeDepartments, settings.policeDepartmentsMode, 0, 200)}
             <label>Бандиты в участке (в департаменте ×2)<input id="settingsPoliceBandits" type="number" min="1" max="500" step="1" required value="${escapeAttr(settings.policeBandits ?? 15)}"></label>
             ${numberSettingMarkup("Порог полицейского рейда", "settingsPoliceRaid", settings.policeRaid, settings.policeRaidMode, 1, 1000)}
@@ -489,7 +495,7 @@ function showRoomSettings() {
         </fieldset>
         <fieldset><legend>Квесты</legend>
             <label>Карт на руку в начале игры<input id="settingsQuestHandSize" type="number" min="1" max="10" step="1" required value="${escapeAttr(settings.questHandSize ?? 3)}"></label>
-            <p class="settingsHint">Квесты включены всегда. Игрок может выполнить не больше одного квеста за свой ход.</p>
+            <p class="settingsHint">Квесты включены всегда. За один ход можно предъявить несколько выполненных квестов.</p>
         </fieldset>
         <fieldset><legend>Фиксированные правила</legend><p class="settingsHint">Правила боя и здоровье босса определяются правилами игры и здесь не меняются.</p></fieldset>
         <p id="deviceSettingsStatus" role="status" aria-live="polite"></p>
@@ -499,14 +505,56 @@ function showRoomSettings() {
     dialog.addEventListener("click", event => event.stopPropagation());
     dialog.querySelector("#deviceSettingsClose").addEventListener("click", close);
     const phaseOrder = [...(settings.phaseOrder ?? ["balance", "move", "attack", "police", "hire"])];
-    const playerOrder = [...(settings.playerOrder ?? currentRoomPlayers.map(player => player.id))].map(Number);
+    const departmentCaptureRule = ["random_territory", "same_district_other_territory", "replace_on_territory"].includes(settings.policeDepartmentCaptureRule)
+        ? settings.policeDepartmentCaptureRule : "none";
+    dialog.querySelector(`input[name="settingsPoliceDepartmentCaptureRule"][value="${departmentCaptureRule}"]`).checked = true;
+    const playerOrder = [...(settings.roomPlayerOrder ?? settings.playerOrder ?? currentRoomPlayers.map(player => player.id))].map(Number);
+    const playingPlayerIDs = new Set((settings.playingPlayerIDs ?? currentRoomPlayers.map(player => player.id)).map(Number));
+    const playerColors = new Map(currentRoomPlayers.map(player => [Number(player.id), player.color ?? "#777777"]));
     const renderOrder = (list, values, names, key, movable = true) => {
         list.replaceChildren();
         values.forEach((value, index) => {
             const row = document.createElement("li");
-            const label = document.createElement("span");
-            label.textContent = names(value);
-            row.append(label);
+            if (key === "player") {
+                const player = currentRoomPlayers.find(entry => Number(entry.id) === Number(value));
+                const label = document.createElement("button");
+                label.type = "button";
+                label.className = "settingsPlayerColorButton";
+                label.textContent = names(value);
+                label.style.color = playerColors.get(Number(value));
+                label.style.textShadow = "0 1px 3px rgba(0,0,0,.95), 0 0 2px #000";
+                label.title = "Нажмите, чтобы изменить цвет игрока";
+                label.addEventListener("click", () => {
+                    const picker = document.createElement("input");
+                    picker.type = "color";
+                    picker.value = playerColors.get(Number(value));
+                    picker.addEventListener("input", () => {
+                        playerColors.set(Number(value), picker.value);
+                        label.style.color = picker.value;
+                    });
+                    picker.addEventListener("change", () => picker.remove());
+                    picker.style.position = "fixed";
+                    picker.style.left = "-10000px";
+                    document.body.appendChild(picker);
+                    picker.click();
+                });
+                const active = document.createElement("input");
+                active.type = "checkbox";
+                active.checked = playingPlayerIDs.has(Number(value));
+                active.setAttribute("aria-label", `${names(value)} участвует в игре`);
+                active.addEventListener("change", () => {
+                    if (active.checked) playingPlayerIDs.add(Number(value));
+                    else playingPlayerIDs.delete(Number(value));
+                    label.style.opacity = active.checked ? "1" : ".45";
+                    updateActivePlayerCount();
+                });
+                label.style.opacity = active.checked ? "1" : ".45";
+                row.append(active, label);
+            } else {
+                const label = document.createElement("span");
+                label.textContent = names(value);
+                row.append(label);
+            }
             if (movable) {
                 for (const [direction, glyph, title] of [[-1, "↑", "Выше"], [1, "↓", "Ниже"]]) {
                     const button = document.createElement("button");
@@ -523,7 +571,18 @@ function showRoomSettings() {
         });
     };
     const playerName = id => currentRoomPlayers.find(player => Number(player.id) === Number(id))?.name ?? `Игрок ${id}`;
+    const activeCountStatus = document.createElement("p");
+    activeCountStatus.className = "settingsHint";
+    activeCountStatus.id = "settingsActivePlayerCount";
+    dialog.querySelector("#settingsPlayerOrder").before(activeCountStatus);
+    const updateActivePlayerCount = () => {
+        const maximum = Number(dialog.querySelector("#settingsMaxPlayers").value);
+        activeCountStatus.textContent = `В следующей игре участвуют: ${playingPlayerIDs.size} из ${currentRoomPlayers.length} (максимум ${maximum})`;
+        activeCountStatus.style.color = playingPlayerIDs.size >= 2 && playingPlayerIDs.size <= maximum ? "" : "#ff8b82";
+    };
     renderOrder(dialog.querySelector("#settingsPlayerOrder"), playerOrder, playerName, "player", settings.playerOrderMode !== "random");
+    updateActivePlayerCount();
+    dialog.querySelector("#settingsMaxPlayers").addEventListener("change", updateActivePlayerCount);
     renderOrder(dialog.querySelector("#settingsPhaseOrder"), phaseOrder, phase => phaseLabels[phase] ?? phase, "phase");
     dialog.querySelector("#settingsPlayerOrderMode").value = settings.playerOrderMode === "random" ? "random" : "manual";
     dialog.querySelector("#settingsPlayerOrderMode").addEventListener("change", event => renderOrder(
@@ -562,10 +621,11 @@ function showRoomSettings() {
         const raid = settingValue("settingsPoliceRaid", "settingsPoliceRaidMode", "policeRaid");
         const defeat = settingValue("settingsPoliceDefeatLimit", "settingsPoliceDefeatLimitMode", "policeDefeatLimit");
         const gameSettings = {
-            ...settings, phaseOrder, playerOrder, playerOrderMode: value("settingsPlayerOrderMode"),
+            ...settings, phaseOrder, playerOrder, playingPlayerIDs: [...playingPlayerIDs], playerOrderMode: value("settingsPlayerOrderMode"),
             startingTerritoryMode: value("settingsStartingTerritoryMode"),
             startingMoney: Number(value("settingsStartingMoney")), initialBandits: Number(value("settingsInitialBandits")),
             policeDepartments: departments.value, policeDepartmentsMode: departments.mode,
+            policeDepartmentCaptureRule: dialog.querySelector('input[name="settingsPoliceDepartmentCaptureRule"]:checked').value,
             policeBandits: Number(value("settingsPoliceBandits")), policeRaid: raid.value, policeRaidMode: raid.mode,
             policeDefeatLimit: defeat.value, policeDefeatLimitMode: defeat.mode,
             gloryToWin: Number(value("settingsGloryToWin")), questHandSize: Number(value("settingsQuestHandSize")),
@@ -574,7 +634,9 @@ function showRoomSettings() {
         };
         const payload = { roomID: currentRoomID, name: value("settingsRoomName").trim(), mapID: value("settingsMapInput"),
             maxPlayers: Number(value("settingsMaxPlayers")), removePassword: dialog.querySelector("#settingsRemovePassword").checked,
-            newPassword: value("settingsNewPassword"), gameSettings };
+            newPassword: value("settingsNewPassword"), gameSettings,
+            playerColors: [...playerColors].map(([playerID, color]) => ({ playerID, color })) };
+        if (playingPlayerIDs.size > payload.maxPlayers) { dialog.querySelector("#deviceSettingsStatus").textContent = "Число выбранных игроков превышает установленный максимум."; return; }
         if (!payload.name) { dialog.querySelector("#deviceSettingsStatus").textContent = "Введите название комнаты."; return; }
         if (!payload.mapID) { dialog.querySelector("#deviceSettingsStatus").textContent = "Выберите карту."; return; }
         const saveButton = dialog.querySelector("#deviceSettingsSave");
