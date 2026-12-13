@@ -493,6 +493,8 @@ function showRoomSettings() {
             <label>Изменение денег за монополию (+ доход)<input id="settingsMonopolyPrice" type="number" min="-1000000" max="1000000" step="1" required value="${escapeAttr(prices.monopolyPrice ?? 100)}"></label>
             <label>Изменение денег за территорию (+ доход)<input id="settingsTerritoriesPrice" type="number" min="-1000000" max="1000000" step="1" required value="${escapeAttr(prices.territoriesPrice ?? 50)}"></label>
             <label>Слава для победы<input id="settingsGloryToWin" type="number" min="1" max="1000" step="1" required value="${escapeAttr(settings.gloryToWin ?? 10)}"></label>
+            <label>Слава за уничтожение полицейского участка<input id="settingsPoliceStationGlory" type="number" min="0" max="1000" step="1" required value="${escapeAttr(settings.policeStationGlory ?? 2)}"></label>
+            <label>Слава за уничтожение полицейского департамента<input id="settingsPoliceDepartmentGlory" type="number" min="0" max="1000" step="1" required value="${escapeAttr(settings.policeDepartmentGlory ?? 3)}"></label>
         </fieldset>
         <fieldset><legend>Квесты</legend>
             <label>Карт на руку в начале игры<input id="settingsQuestHandSize" type="number" min="1" max="10" step="1" required value="${escapeAttr(settings.questHandSize ?? 3)}"></label>
@@ -631,6 +633,8 @@ function showRoomSettings() {
             policeBandits: Number(value("settingsPoliceBandits")), policeRaid: raid.value, policeRaidMode: raid.mode,
             policeDefeatLimit: defeat.value, policeDefeatLimitMode: defeat.mode,
             gloryToWin: Number(value("settingsGloryToWin")), questHandSize: Number(value("settingsQuestHandSize")),
+            policeStationGlory: Number(value("settingsPoliceStationGlory")),
+            policeDepartmentGlory: Number(value("settingsPoliceDepartmentGlory")),
             prices: { banditsPrice: Number(value("settingsBanditsPrice")), generalsPrice: Number(value("settingsGeneralsPrice")),
                 monopolyPrice: Number(value("settingsMonopolyPrice")), territoriesPrice: Number(value("settingsTerritoriesPrice")) }
         };
