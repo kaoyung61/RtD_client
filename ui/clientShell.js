@@ -242,11 +242,12 @@ export function updateDeviceTopBar(currentPlayerID = null) {
     updateRoomPhaseUndo(currentUndoPhase);
 }
 
-export function updateRoomAdminState(roomID, adminPlayerID, gameSettings = null, players = null, gameState = null, nextGameConfig = undefined) {
+export function updateRoomAdminState(roomID, adminPlayerID, gameSettings = null, players = null, gameState = null, nextGameConfig = undefined, roomMembers = null) {
     currentRoomID = roomID == null ? null : Number(roomID);
     currentRoomAdminID = adminPlayerID == null ? null : Number(adminPlayerID);
     if (gameSettings) currentRoomSettings = gameSettings;
-    if (Array.isArray(players)) currentRoomPlayers = players;
+    if (Array.isArray(roomMembers)) currentRoomPlayers = roomMembers;
+    else if (Array.isArray(players) && currentRoomID !== null && currentRoomGameState?.activePhase === "lobby") currentRoomPlayers = players;
     if (gameState) currentRoomGameState = gameState;
     if (nextGameConfig !== undefined) currentRoomNextGameConfig = nextGameConfig;
     if (currentRoomID === null) {

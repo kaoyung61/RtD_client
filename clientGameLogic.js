@@ -225,7 +225,7 @@ export function updateRoomState(newRoomState, awardOrder = []) {
         hasPassword: newRoomState.hasPassword ?? activeRoom.hasPassword }));
     if (Object.hasOwn(newRoomState, "adminPlayerID")) {
         updateRoomAdminState(newRoomState.roomID ?? newRoomState.id, newRoomState.adminPlayerID,
-            newRoomState.gameSettings, newRoomState.playersState, newRoomState.gameState, newRoomState.nextGameConfig);
+            newRoomState.gameSettings, newRoomState.playersState, newRoomState.gameState, newRoomState.nextGameConfig, newRoomState.roomMembers);
     }
     updateRoomPhaseUndo(newRoomState.activeTurn?.phaseUndo ?? null);
     hireArchive = newRoomState.activeTurn?.hire ?? [];
@@ -278,7 +278,7 @@ window.addEventListener("room-settings-updated", event => {
     activeGameState.roomName = update.room.name;
     activeGameState.roomMap = update.room.map;
     updateRoomAdminState(update.room.id, update.room.adminPlayerID, update.gameSettings,
-        activeGameState.playersState, activeGameState.gameState, update.nextGameConfig);
+        activeGameState.playersState, activeGameState.gameState, update.nextGameConfig, update.roomMembers);
     drawRoomState(activeTerritoriesState ?? activeGameState.territoriesState, activeGameState.playersState);
 });
 
