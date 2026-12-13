@@ -621,7 +621,8 @@ function showRoomSettings() {
         const raid = settingValue("settingsPoliceRaid", "settingsPoliceRaidMode", "policeRaid");
         const defeat = settingValue("settingsPoliceDefeatLimit", "settingsPoliceDefeatLimitMode", "policeDefeatLimit");
         const gameSettings = {
-            ...settings, phaseOrder, playerOrder, playingPlayerIDs: [...playingPlayerIDs], playerOrderMode: value("settingsPlayerOrderMode"),
+            ...settings, phaseOrder, roomPlayerOrder: playerOrder, playerOrder: playerOrder.filter(id => playingPlayerIDs.has(Number(id))),
+            playingPlayerIDs: playerOrder.filter(id => playingPlayerIDs.has(Number(id))), playerOrderMode: value("settingsPlayerOrderMode"),
             startingTerritoryMode: value("settingsStartingTerritoryMode"),
             startingMoney: Number(value("settingsStartingMoney")), initialBandits: Number(value("settingsInitialBandits")),
             policeDepartments: departments.value, policeDepartmentsMode: departments.mode,
