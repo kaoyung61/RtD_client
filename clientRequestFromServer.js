@@ -35,7 +35,9 @@ let questPromptTimer = null;
 function questConditionMatches(condition, facts) {
     const keys = Object.keys(condition ?? {});
     const targetIndependentDoubleAttack = keys.length === 1 && Object.hasOwn(condition, "doubleAttack");
-    if (facts.policeTarget && condition.targetOwner !== "police" && !targetIndependentDoubleAttack) return false;
+    const captureOutcomeCondition = condition.success === true
+        && (condition.monopoly !== undefined || condition.territory !== undefined || condition.targetOwner !== undefined);
+    if (facts.policeTarget && condition.targetOwner !== "police" && !targetIndependentDoubleAttack && !captureOutcomeCondition) return false;
     if (facts.freeTarget && !targetIndependentDoubleAttack) return false;
     return Object.entries(condition ?? {}).every(([key, expected]) => {
         const actual = facts[key];
@@ -490,6 +492,16 @@ export async function gotRoomUPD(input) {
             const playerID = Number(JSON.parse(localStorage.getItem("activePlayer") || "null"));
             showDoubleAttackGloryResult(input.updInfo, playerID);
             maybeClaimGameVictory();
+            return;
+        }
+        case "adminEdit": {
+            if (!activeGameState || Number(activeGameState.roomID) !== Number(input.updInfo?.roomID)) return;
+            applyRoomDelta(input.updInfo);
+            drawRoomState(activeGameState.territoriesState, activeGameState.playersState);
+            const localID = Number(JSON.parse(localStorage.getItem("activePlayer") || "null"));
+            const localPlayer = activeGameState.playersState?.find(player => Number(player.id) === localID);
+            if (localPlayer) updateBossPanel(localPlayer);
+            updateGameStatusText();
             return;
         }
         case "police":  {

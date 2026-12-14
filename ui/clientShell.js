@@ -12,6 +12,14 @@ let currentRoomSettings = null;
 let currentRoomPlayers = [];
 let currentRoomGameState = null;
 let currentRoomNextGameConfig = null;
+const PLAYER_COLOR_PALETTE = [
+    { name: "Красный", value: "#e53935" }, { name: "Синий", value: "#1e88e5" },
+    { name: "Зелёный", value: "#43a047" }, { name: "Жёлтый", value: "#fdd835" },
+    { name: "Фиолетовый", value: "#8e24aa" }, { name: "Оранжевый", value: "#fb8c00" },
+    { name: "Бирюзовый", value: "#00acc1" }, { name: "Розовый", value: "#d81b60" },
+    { name: "Коричневый", value: "#795548" }, { name: "Салатовый", value: "#7cb342" },
+    { name: "Серый", value: "#757575" }, { name: "Белый", value: "#eeeeee" }
+];
 
 export function initDeviceMenu() {
     if (document.getElementById("deviceTopBar")) return;
@@ -265,6 +273,11 @@ export function updateRoomAdminState(roomID, adminPlayerID, gameSettings = null,
     if (statusTopBar) statusTopBar.hidden = currentRoomID === null;
     if (currentRoomID === null) { closeQuestPanel(); closeGloryPanel(); closeStatusPanel(); }
     updateDeviceTopBar(JSON.parse(localStorage.getItem("activePlayer") || "null"));
+}
+
+export function isCurrentRoomAdmin() {
+    return currentRoomID !== null && currentRoomAdminID !== null
+        && getDeviceAccounts().some(account => Number(account.playerID) === Number(currentRoomAdminID));
 }
 
 export function updateRoomPhaseUndo(undoPhase = null) {
@@ -528,18 +541,29 @@ function showRoomSettings() {
                 label.style.textShadow = "0 1px 3px rgba(0,0,0,.95), 0 0 2px #000";
                 label.title = "Нажмите, чтобы изменить цвет игрока";
                 label.addEventListener("click", () => {
-                    const picker = document.createElement("input");
-                    picker.type = "color";
-                    picker.value = playerColors.get(Number(value));
-                    picker.addEventListener("input", () => {
-                        playerColors.set(Number(value), picker.value);
-                        label.style.color = picker.value;
-                    });
-                    picker.addEventListener("change", () => picker.remove());
-                    picker.style.position = "fixed";
-                    picker.style.left = "-10000px";
-                    document.body.appendChild(picker);
-                    picker.click();
+                    dialog.querySelector(".playerColorPicker")?.remove();
+                    const picker = document.createElement("div");
+                    picker.className = "playerColorPicker";
+                    picker.setAttribute("role", "group");
+                    picker.setAttribute("aria-label", `Цвет игрока ${names(value)}`);
+                    for (const color of PLAYER_COLOR_PALETTE) {
+                        const swatch = document.createElement("button");
+                        swatch.type = "button";
+                        swatch.className = "playerColorSwatch";
+                        swatch.style.setProperty("--player-swatch", color.value);
+                        swatch.setAttribute("aria-label", color.name);
+                        swatch.title = color.name;
+                        swatch.setAttribute("aria-pressed", String(playerColors.get(Number(value)).toLowerCase() === color.value));
+                        swatch.addEventListener("click", () => {
+                            playerColors.set(Number(value), color.value);
+                            label.style.color = color.value;
+                            for (const button of picker.querySelectorAll(".playerColorSwatch")) {
+                                button.setAttribute("aria-pressed", String(button === swatch));
+                            }
+                        });
+                        picker.append(swatch);
+                    }
+                    label.closest("li").after(picker);
                 });
                 const active = document.createElement("input");
                 active.type = "checkbox";

@@ -4,6 +4,23 @@
     margin-bottom: 20px;
 }
 
+.adminGameEditor {
+    width: min(94vw, 560px);
+    max-height: 88vh;
+    overflow: auto;
+}
+.adminGameEditor h2 { margin: 0 0 14px; text-align: center; }
+.adminGameEditor label { display: flex; flex-direction: column; gap: 5px; margin: 8px 0; color: #d7c8a9; font-size: 13px; }
+.adminGameEditor input, .adminGameEditor select {
+    width: 100%; min-height: 34px; box-sizing: border-box; padding: 6px 8px;
+    color: #f0e7d5; background: #282621; border: 1px solid #625844; border-radius: 4px;
+}
+.adminEditFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+.adminEditFields[hidden], .adminGameEditor label[hidden] { display: none; }
+.adminEditActions { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+#adminEditStatus { min-height: 18px; margin: 8px 0 0; color: #d8c9a6; text-align: center; font-size: 12px; }
+@media (max-width: 520px) { .adminEditFields { grid-template-columns: 1fr; } }
+
 .moveOptions {
     display: flex;
     flex-direction: column;

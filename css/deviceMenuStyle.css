@@ -184,6 +184,10 @@
 .roomSettingsDialog .settingsOrderList button { min-width: 38px; min-height: 34px; margin-left: 5px; padding: 4px 8px; }
 .roomSettingsDialog .settingsOrderList button:disabled { opacity: .4; }
 .roomSettingsDialog .settingsOrderList .settingsPlayerColorButton { flex: 1; min-width: 0; margin: 0; padding: 6px 8px; text-align: left; background: transparent; border-color: transparent; font-weight: 700; }
+.roomSettingsDialog .playerColorPicker { display: grid; grid-template-columns: repeat(6, minmax(36px, 1fr)); gap: 8px; margin: 2px 0 10px 26px; padding: 10px; border: 1px solid rgba(226,193,132,.3); border-radius: 8px; background: rgba(0,0,0,.24); }
+.roomSettingsDialog .playerColorSwatch { display: block; width: 100%; min-width: 36px; min-height: 38px; margin: 0; padding: 0; border: 2px solid rgba(255,255,255,.55); border-radius: 7px; background: var(--player-swatch); cursor: pointer; touch-action: manipulation; }
+.roomSettingsDialog .playerColorSwatch[aria-pressed="true"] { outline: 3px solid #fff4d2; outline-offset: 2px; }
+@media (max-width: 600px) { .roomSettingsDialog .playerColorPicker { grid-template-columns: repeat(4, minmax(42px, 1fr)); gap: 9px; margin-left: 0; } .roomSettingsDialog .playerColorSwatch { min-height: 44px; } }
 .roomSettingsDialog .settingsOrderList li > input[type="checkbox"] { width: 18px; min-height: 18px; flex: 0 0 18px; }
 .roomSettingsDialog .roomSettingsCheck { display: flex; grid-template-columns: auto 1fr; align-items: center; justify-content: start; }
 .roomSettingsDialog .roomSettingsCheck input { width: 18px; min-height: 18px; }

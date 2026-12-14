@@ -1,7 +1,8 @@
 import {askRoomState, askMapData} from "../clientRequestFromServer.js";
 import {territoryOnClick} from "../clientGameLogic.js"
 import { activeTerritoriesState, activeGameState } from "../clientGameLogic.js"
-import { getDeviceAccounts } from "../clientNetwork.js";
+import { adminEditGame } from "../clientGameLogic.js";
+import { isCurrentRoomAdmin } from "./clientShell.js";
 import { reqMoveFromTo, reqAttackFromTo, reqHire, askNextPhase,
     requestBattleRoll, requestBattleRetreat, respondBattleRetreat, respondBattleBackshot,
     beginBattleMapChoice, beginDoubleAttackSelection, respondDoubleAttack, chooseDoubleAttackGlory } from "../clientGameLogic.js"
@@ -57,6 +58,7 @@ export async function createGameScreen(){
                 </div>
                 <div id="next-control">
                     <div id="GameStatus-text" aria-live="polite">Фаза</div>
+                    <button id="admin-edit-btn" type="button" class="adminEditButton" hidden>Правка игры</button>
                     <button id="next-btn" class="bottom-btn gameModalButton" disabled>Следующая фаза</button>
                 </div>
             </div>
@@ -64,6 +66,8 @@ export async function createGameScreen(){
         </div>
     `;
     document.getElementById("next-btn").addEventListener("click", nextButtonClick);
+    document.getElementById("admin-edit-btn").addEventListener("click", showAdminGameEditor);
+    updateGameStatusText();
     // The map scaler needs a visible, laid-out container to compute non-zero dimensions.
     showGameScreen();
 
@@ -839,6 +843,7 @@ function showGloryVictory(result) {
 export function updateGameStatusText(playerText) {
     const gameStatusText = document.getElementById("GameStatus-text");
     const nextButton = document.getElementById("next-btn");
+    const adminEditButton = document.getElementById("admin-edit-btn");
     const gameState = activeGameState?.gameState;
     const players = activeGameState?.playersState ?? [];
     const rawActivePlayerID = Number(gameState?.activePlayer);
@@ -851,6 +856,7 @@ export function updateGameStatusText(playerText) {
     }
     const localPlayerIDs = new Set(getDeviceAccounts().map(account => Number(account.playerID)));
     const selectedPlayerID = Number(JSON.parse(localStorage.getItem("activePlayer") || "null"));
+    if (adminEditButton) adminEditButton.hidden = !isCurrentRoomAdmin();
     const devicePlayer = players.find(item => Number(item.id) === selectedPlayerID)
         ?? players.find(item => localPlayerIDs.has(Number(item.id)));
     const deviceStatus = document.querySelector(".deviceTopBarStatus");
@@ -888,11 +894,137 @@ export function updateGameStatusText(playerText) {
     const phaseLabels = { balance: "Баланс", move: "Движение", attack: "Атака", police: "Полиция", hire: "Наём", setup: "Расстановка" };
     const phaseLabel = gameState?.activePhase !== undefined ? (phaseLabels[phase] ?? phase ?? "Ход") : "Ход";
     const setupInProgress = Boolean(gameState?.setup && gameState.setup.stage !== "complete");
-    const label = devicePlayer ? `Игрок: ${devicePlayer.name}` : "";
+    const label = activePlayer
+        ? `Игрок: ${activePlayer.name} · Активная фаза: ${setupInProgress ? "Расстановка" : phaseLabels[phase] ?? phase ?? "Ход"}`
+        : "";
     if (gameStatusText) {
         gameStatusText.textContent = label;
-        gameStatusText.style.color = activePlayer?.color || "var(--jbg-gold)";
+        gameStatusText.style.color = "#d8c9a6";
     }
+}
+
+export function showAdminGameEditor() {
+    if (!activeGameState) return;
+    document.getElementById("adminGameEditorOverlay")?.remove();
+    const overlay = document.createElement("div");
+    overlay.id = "adminGameEditorOverlay";
+    overlay.className = "modal-overlay";
+    const modal = document.createElement("section");
+    modal.className = "modalWindow adminGameEditor";
+    const players = activeGameState.playersState ?? [];
+    const territories = (activeGameState.territoriesState ?? []).filter(item => Number(item.id) > 0);
+    const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+    const options = items => items.map(item => `<option value="${esc(item.id)}">${esc(item.name ?? `Территория ${item.id}`)}</option>`).join("");
+    const phases = activeGameState.gameSettings?.phaseOrder ?? [];
+    modal.innerHTML = `<h2>Редактор игры</h2>
+        <label>Что изменить<select id="adminEditKind"><option value="player">Игрок</option><option value="territory">Территория</option><option value="game">Параметры игры</option></select></label>
+        <label class="adminEditPlayerField">Игрок<select id="adminEditPlayer">${options(players)}</select></label>
+        <label class="adminEditTerritoryField" hidden>Территория<select id="adminEditTerritory">${options(territories)}</select></label>
+        <div id="adminEditPlayerFields" class="adminEditFields">
+            <label>Деньги<input id="adminEditMoney" type="number" step="1"></label>
+            <label>Очки славы<input id="adminEditGlory" type="number" min="0" step="1"></label>
+            <label>Число бандитов на территориях<input id="adminEditOwnedBandits" type="number" min="0" step="1"></label>
+            <label>Босс находится на территории<select id="adminEditBoss"><option value="">Не на карте</option>${options(territories)}</select></label>
+            <label>Генералы: ID территорий через запятую<input id="adminEditGenerals" type="text" placeholder="например: 12, 24"></label>
+            <label>Бандиты в тюрьме<input id="adminEditPrisoners" type="number" min="0" step="1"></label>
+            <label>Игрок выбыл<select id="adminEditEliminated"><option value="false">Нет</option><option value="true">Да</option></select></label>
+        </div>
+        <div id="adminEditTerritoryFields" class="adminEditFields" hidden>
+            <label>Владелец<select id="adminEditOwner"><option value="0">Свободна</option><option value="-1">Полиция</option><option value="-2">Департамент</option>${players.map(player => `<option value="${esc(player.id)}">${esc(player.name)}</option>`).join("")}</select></label>
+            <label>Бандиты<input id="adminEditBandits" type="number" min="0" step="1"></label>
+            <label>Активные бандиты<input id="adminEditActiveBandits" type="number" min="0" step="1"></label>
+            <label>Район<input id="adminEditRegion" type="number" min="1" step="1"></label>
+        </div>
+        <div id="adminEditGameFields" class="adminEditFields" hidden>
+            <label>Уровень полиции<input id="adminEditPolice" type="number" min="0" step="1"></label>
+            <label>Активная фаза<select id="adminEditPhase">${phases.map(phase => `<option value="${esc(phase)}">${esc(phase)}</option>`).join("")}</select></label>
+            <label>Активный игрок<select id="adminEditActivePlayer">${players.map(player => `<option value="${esc(player.id)}">${esc(player.name)}</option>`).join("")}</select></label>
+            <label>Номер хода<input id="adminEditTurn" type="number" min="1" step="1"></label>
+        </div>
+        <p id="adminEditStatus" role="status"></p>
+        <div class="adminEditActions"><button type="button" class="gameModalButton" id="adminEditSave">Применить</button><button type="button" class="gameModalButton gameModalButtonSecondary" id="adminEditClose">Закрыть</button></div>`;
+    overlay.append(modal);
+    document.body.append(overlay);
+
+    const byId = id => modal.querySelector(`#${id}`);
+    const kind = byId("adminEditKind");
+    const playerSelect = byId("adminEditPlayer");
+    const territorySelect = byId("adminEditTerritory");
+    const showPlayer = () => {
+        const player = players.find(item => Number(item.id) === Number(playerSelect.value));
+        byId("adminEditMoney").value = player?.balance?.playerMoney ?? player?.money ?? 0;
+        byId("adminEditGlory").value = Number(player?.gloryPoints) || 0;
+        byId("adminEditOwnedBandits").value = territories.filter(item => Number(item.owner) === Number(player?.id)).reduce((sum, item) => sum + (Number(item.bandits) || 0), 0);
+        byId("adminEditBoss").value = player?.boss?.pos ?? "";
+        byId("adminEditGenerals").value = (player?.generals ?? []).map(item => item.pos).filter(value => value != null).join(", ");
+        byId("adminEditPrisoners").value = (player?.prisoners ?? []).reduce((sum, item) => sum + (Number(item.bandits) || 0), 0);
+        byId("adminEditEliminated").value = String(Boolean(player?.eliminated));
+    };
+    const showTerritory = () => {
+        const territory = territories.find(item => Number(item.id) === Number(territorySelect.value));
+        byId("adminEditOwner").value = territory?.owner ?? 0;
+        byId("adminEditBandits").value = Number(territory?.bandits) || 0;
+        byId("adminEditActiveBandits").value = Number(territory?.activeBandits) || 0;
+        byId("adminEditRegion").value = Number(territory?.region) || 1;
+    };
+    const showKind = () => {
+        const selected = kind.value;
+        byId("adminEditPlayerFields").hidden = selected !== "player";
+        byId("adminEditTerritoryFields").hidden = selected !== "territory";
+        byId("adminEditGameFields").hidden = selected !== "game";
+        modal.querySelector(".adminEditPlayerField").hidden = selected !== "player";
+        modal.querySelector(".adminEditTerritoryField").hidden = selected !== "territory";
+    };
+    byId("adminEditPolice").value = Number(activeGameState.gameState?.policeLevel) || 0;
+    const activePhase = typeof activeGameState.gameState?.activePhase === "number"
+        ? phases[activeGameState.gameState.activePhase] : activeGameState.gameState?.activePhase;
+    byId("adminEditPhase").value = activePhase ?? phases[0] ?? "";
+    const activeIndex = Number(activeGameState.gameState?.activePlayer);
+    const activePlayerID = Number.isInteger(activeIndex) && activeIndex >= 1
+        ? activeGameState.gameSettings?.playerOrder?.[activeIndex - 1] ?? activeIndex : activeIndex;
+    byId("adminEditActivePlayer").value = activePlayerID ?? players[0]?.id ?? "";
+    byId("adminEditTurn").value = Number(activeGameState.gameState?.turnNumber) || 1;
+    showPlayer(); showTerritory(); showKind();
+    playerSelect.addEventListener("change", showPlayer);
+    territorySelect.addEventListener("change", showTerritory);
+    kind.addEventListener("change", showKind);
+    byId("adminEditClose").addEventListener("click", () => overlay.remove());
+    byId("adminEditSave").addEventListener("click", () => {
+        const fields = {};
+        let playerID = null, territoryID = null;
+        if (kind.value === "player") {
+            playerID = Number(playerSelect.value);
+            fields.playerMoney = Number(byId("adminEditMoney").value);
+            fields.gloryPoints = Number(byId("adminEditGlory").value);
+            fields.ownedBandits = Number(byId("adminEditOwnedBandits").value);
+            fields.bossPos = byId("adminEditBoss").value || null;
+            fields.generalPositions = byId("adminEditGenerals").value.split(",").map(value => value.trim()).filter(Boolean).map(Number);
+            const player = players.find(item => Number(item.id) === playerID);
+            const existing = (player?.prisoners ?? []).reduce((sum, item) => sum + (Number(item.bandits) || 0), 0);
+            const wanted = Number(byId("adminEditPrisoners").value) || 0;
+            fields.prisoners = structuredClone(player?.prisoners ?? []);
+            if (wanted !== existing) {
+                fields.prisoners = wanted > 0
+                    ? [{ ...(fields.prisoners[0] ?? {}), raidID: fields.prisoners[0]?.raidID ?? "admin", capturedTerritoryID: fields.prisoners[0]?.capturedTerritoryID ?? 0, bandits: wanted, generalIds: fields.prisoners.flatMap(item => item.generalIds ?? []), boss: fields.prisoners.some(item => item.boss) }]
+                    : [];
+            }
+            fields.eliminated = byId("adminEditEliminated").value === "true";
+        } else if (kind.value === "territory") {
+            territoryID = Number(territorySelect.value);
+            fields.owner = Number(byId("adminEditOwner").value);
+            fields.bandits = Number(byId("adminEditBandits").value);
+            fields.activeBandits = Number(byId("adminEditActiveBandits").value);
+            fields.region = Number(byId("adminEditRegion").value);
+        } else {
+            fields.policeLevel = Number(byId("adminEditPolice").value);
+            fields.activePhase = byId("adminEditPhase").value;
+            fields.activePlayer = Number(byId("adminEditActivePlayer").value);
+            fields.turnNumber = Number(byId("adminEditTurn").value);
+        }
+        byId("adminEditStatus").textContent = "Сохраняю…";
+        if (!adminEditGame({ playerID, territoryID, fields })) byId("adminEditStatus").textContent = "Нет соединения с сервером.";
+        else byId("adminEditStatus").textContent = "Изменения отправлены серверу.";
+    });
 }
 
 export function showPoliceTensionReport(tension) {
