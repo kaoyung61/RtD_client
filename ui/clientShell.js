@@ -13,11 +13,11 @@ let currentRoomPlayers = [];
 let currentRoomGameState = null;
 let currentRoomNextGameConfig = null;
 const PLAYER_COLOR_PALETTE = [
-    { name: "Красный", value: "#e53935" }, { name: "Синий", value: "#1e88e5" },
+    { name: "Красный", value: "#e53935" }, { name: "Синий", value: "#2450d8" },
     { name: "Зелёный", value: "#43a047" }, { name: "Жёлтый", value: "#fdd835" },
     { name: "Фиолетовый", value: "#8e24aa" }, { name: "Оранжевый", value: "#fb8c00" },
     { name: "Бирюзовый", value: "#00acc1" }, { name: "Розовый", value: "#d81b60" },
-    { name: "Коричневый", value: "#795548" }, { name: "Салатовый", value: "#7cb342" },
+    { name: "Коричневый", value: "#795548" }, { name: "Салатовый", value: "#c4c51c" },
     { name: "Серый", value: "#757575" }, { name: "Белый", value: "#eeeeee" }
 ];
 
@@ -449,6 +449,7 @@ const phaseLabels = { balance: "Баланс", move: "Движение", attack:
 function showRoomSettings() {
     closeDeviceMenu();
     closeDeviceDialog();
+    if (!isCurrentRoomAdmin()) return;
     const room = JSON.parse(localStorage.getItem("activeRoom") || "null");
     if (!room || Number(room.id) !== Number(currentRoomID) || !currentRoomSettings) {
         showInlineMessage("Сначала загрузите состояние комнаты.");
@@ -515,11 +516,15 @@ function showRoomSettings() {
         </fieldset>
         <fieldset><legend>Фиксированные правила</legend><p class="settingsHint">Правила боя и здоровье босса определяются правилами игры и здесь не меняются.</p></fieldset>
         <p id="deviceSettingsStatus" role="status" aria-live="polite"></p>
-        <div class="deviceDialogActions"><button type="button" id="deviceSettingsClose">Закрыть</button><button type="button" id="deviceSettingsSave">Сохранить</button></div>`;
+        <div class="deviceDialogActions">${!isLobby && isCurrentRoomAdmin() ? '<button type="button" id="adminEditGameFromSettings">Правка игры</button>' : ''}<button type="button" id="deviceSettingsClose">Закрыть</button><button type="button" id="deviceSettingsSave">Сохранить</button></div>`;
     const close = closeDeviceDialog;
     overlay.addEventListener("click", close);
     dialog.addEventListener("click", event => event.stopPropagation());
     dialog.querySelector("#deviceSettingsClose").addEventListener("click", close);
+    dialog.querySelector("#adminEditGameFromSettings")?.addEventListener("click", () => {
+        closeDeviceDialog();
+        document.dispatchEvent(new Event("open-admin-game-editor"));
+    });
     const phaseOrder = [...(settings.phaseOrder ?? ["balance", "move", "attack", "police", "hire"])];
     const departmentCaptureRule = ["random_territory", "same_district_other_territory", "replace_on_territory"].includes(settings.policeDepartmentCaptureRule)
         ? settings.policeDepartmentCaptureRule : "none";

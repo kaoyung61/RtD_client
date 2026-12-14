@@ -239,7 +239,8 @@ export function requestPrimaryLobby() {
 
 export function sendtoServer(command, data = {}, targetPlayerID = null) {
     const playerID = Number(targetPlayerID ?? data.playerID ?? data.actorID ?? getPrimaryDeviceAccountID());
-    const socket = socketsByPlayer.get(playerID) ?? primarySocket;
+    const primaryID = Number(getPrimaryDeviceAccountID());
+    const socket = socketsByPlayer.get(playerID) ?? (playerID === primaryID ? primarySocket : null);
     if (!socket || socket.readyState !== WebSocket.OPEN) {
         console.warn("Socket not connected for player", playerID);
         return false;

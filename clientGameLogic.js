@@ -187,7 +187,7 @@ export function adminEditGame(request) {
     const adminPlayerID = Number(JSON.parse(localStorage.getItem("activeRoom") || "null")?.adminPlayerID);
     const adminAccount = getDeviceAccounts().find(account => Number(account.playerID) === adminPlayerID);
     if (!adminAccount) return false;
-    return sendtoServer("adminEditGame", { ...request, roomID: activeGameState.roomID, playerID: adminPlayerID }, adminPlayerID);
+    return sendtoServer("adminEditGame", { ...request, roomID: activeGameState.roomID }, adminPlayerID);
 }
 
 export function chooseDoubleAttackGlory(battleID, share) {

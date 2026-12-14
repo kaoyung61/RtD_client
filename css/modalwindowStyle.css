@@ -5,9 +5,27 @@
 }
 
 .adminGameEditor {
+    position: fixed;
+    z-index: 5301;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    box-sizing: border-box;
     width: min(94vw, 560px);
-    max-height: 88vh;
+    max-height: calc(100vh - 28px);
     overflow: auto;
+    padding: 20px;
+    color: #f4ead2;
+    border: 1px solid #8b7652;
+    border-radius: 12px;
+    background: #252525;
+    box-shadow: 0 14px 42px rgba(0,0,0,.65);
+}
+#adminGameEditorOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 5300;
+    background: rgba(0,0,0,.72);
 }
 .adminGameEditor h2 { margin: 0 0 14px; text-align: center; }
 .adminGameEditor label { display: flex; flex-direction: column; gap: 5px; margin: 8px 0; color: #d7c8a9; font-size: 13px; }
@@ -16,10 +34,15 @@
     color: #f0e7d5; background: #282621; border: 1px solid #625844; border-radius: 4px;
 }
 .adminEditFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+.adminEditGeneralGroup { grid-column: 1 / -1; min-width: 0; margin: 4px 0; padding: 8px 10px; border: 1px solid rgba(226,193,132,.3); border-radius: 6px; }
+.adminEditGeneralGroup legend { padding: 0 5px; color: #d7c8a9; }
+.adminEditGeneralRows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+.adminEditGeneralRows:empty { display: none; }
+.adminEditGeneralGroup button { min-height: 34px; padding: 6px 10px; color: #f4ead2; border: 1px solid #a38a5d; border-radius: 6px; background: #51432e; cursor: pointer; }
 .adminEditFields[hidden], .adminGameEditor label[hidden] { display: none; }
 .adminEditActions { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
 #adminEditStatus { min-height: 18px; margin: 8px 0 0; color: #d8c9a6; text-align: center; font-size: 12px; }
-@media (max-width: 520px) { .adminEditFields { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .adminEditFields, .adminEditGeneralRows { grid-template-columns: 1fr; } }
 
 .moveOptions {
     display: flex;

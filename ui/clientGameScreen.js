@@ -3,6 +3,7 @@ import {territoryOnClick} from "../clientGameLogic.js"
 import { activeTerritoriesState, activeGameState } from "../clientGameLogic.js"
 import { adminEditGame } from "../clientGameLogic.js";
 import { isCurrentRoomAdmin } from "./clientShell.js";
+import { getDeviceAccounts } from "../clientNetwork.js";
 import { reqMoveFromTo, reqAttackFromTo, reqHire, askNextPhase,
     requestBattleRoll, requestBattleRetreat, respondBattleRetreat, respondBattleBackshot,
     beginBattleMapChoice, beginDoubleAttackSelection, respondDoubleAttack, chooseDoubleAttackGlory } from "../clientGameLogic.js"
@@ -58,7 +59,6 @@ export async function createGameScreen(){
                 </div>
                 <div id="next-control">
                     <div id="GameStatus-text" aria-live="polite">Фаза</div>
-                    <button id="admin-edit-btn" type="button" class="adminEditButton" hidden>Правка игры</button>
                     <button id="next-btn" class="bottom-btn gameModalButton" disabled>Следующая фаза</button>
                 </div>
             </div>
@@ -66,7 +66,6 @@ export async function createGameScreen(){
         </div>
     `;
     document.getElementById("next-btn").addEventListener("click", nextButtonClick);
-    document.getElementById("admin-edit-btn").addEventListener("click", showAdminGameEditor);
     updateGameStatusText();
     // The map scaler needs a visible, laid-out container to compute non-zero dimensions.
     showGameScreen();
@@ -843,7 +842,6 @@ function showGloryVictory(result) {
 export function updateGameStatusText(playerText) {
     const gameStatusText = document.getElementById("GameStatus-text");
     const nextButton = document.getElementById("next-btn");
-    const adminEditButton = document.getElementById("admin-edit-btn");
     const gameState = activeGameState?.gameState;
     const players = activeGameState?.playersState ?? [];
     const rawActivePlayerID = Number(gameState?.activePlayer);
@@ -856,7 +854,6 @@ export function updateGameStatusText(playerText) {
     }
     const localPlayerIDs = new Set(getDeviceAccounts().map(account => Number(account.playerID)));
     const selectedPlayerID = Number(JSON.parse(localStorage.getItem("activePlayer") || "null"));
-    if (adminEditButton) adminEditButton.hidden = !isCurrentRoomAdmin();
     const devicePlayer = players.find(item => Number(item.id) === selectedPlayerID)
         ?? players.find(item => localPlayerIDs.has(Number(item.id)));
     const deviceStatus = document.querySelector(".deviceTopBarStatus");
@@ -899,12 +896,12 @@ export function updateGameStatusText(playerText) {
         : "";
     if (gameStatusText) {
         gameStatusText.textContent = label;
-        gameStatusText.style.color = "#d8c9a6";
+        gameStatusText.style.color = activePlayer?.color || "#d8c9a6";
     }
 }
 
 export function showAdminGameEditor() {
-    if (!activeGameState) return;
+    if (!isCurrentRoomAdmin() || !activeGameState) return;
     document.getElementById("adminGameEditorOverlay")?.remove();
     const overlay = document.createElement("div");
     overlay.id = "adminGameEditorOverlay";
@@ -923,11 +920,11 @@ export function showAdminGameEditor() {
         <div id="adminEditPlayerFields" class="adminEditFields">
             <label>Деньги<input id="adminEditMoney" type="number" step="1"></label>
             <label>Очки славы<input id="adminEditGlory" type="number" min="0" step="1"></label>
-            <label>Число бандитов на территориях<input id="adminEditOwnedBandits" type="number" min="0" step="1"></label>
-            <label>Босс находится на территории<select id="adminEditBoss"><option value="">Не на карте</option>${options(territories)}</select></label>
-            <label>Генералы: ID территорий через запятую<input id="adminEditGenerals" type="text" placeholder="например: 12, 24"></label>
+            <label>Положение босса<select id="adminEditBoss" required><option value="">Выберите территорию или тюрьму</option><option value="prison">В тюрьме</option>${options(territories)}</select></label>
+            <label>Жизни босса<input id="adminEditBossLife" type="number" min="1" max="100" step="1" required></label>
             <label>Бандиты в тюрьме<input id="adminEditPrisoners" type="number" min="0" step="1"></label>
             <label>Игрок выбыл<select id="adminEditEliminated"><option value="false">Нет</option><option value="true">Да</option></select></label>
+            <fieldset class="adminEditGeneralGroup"><legend>Генералы</legend><div id="adminEditGenerals" class="adminEditGeneralRows"></div><button type="button" id="adminEditAddGeneral">Добавить генерала</button></fieldset>
         </div>
         <div id="adminEditTerritoryFields" class="adminEditFields" hidden>
             <label>Владелец<select id="adminEditOwner"><option value="0">Свободна</option><option value="-1">Полиция</option><option value="-2">Департамент</option>${players.map(player => `<option value="${esc(player.id)}">${esc(player.name)}</option>`).join("")}</select></label>
@@ -950,15 +947,38 @@ export function showAdminGameEditor() {
     const kind = byId("adminEditKind");
     const playerSelect = byId("adminEditPlayer");
     const territorySelect = byId("adminEditTerritory");
+    const appendGeneralRow = (player, index, general, isNew = false, isJailed = false) => {
+        const rows = byId("adminEditGenerals");
+        const label = document.createElement("label");
+        label.textContent = `Генерал ${index + 1}`;
+        const select = document.createElement("select");
+        select.dataset.generalIndex = String(index);
+        select.innerHTML = `<option value="prison">В тюрьме</option>${options(territories)}`;
+        const fallbackTerritory = territories.find(item => Number(item.owner) === Number(player?.id))?.id ?? territories[0]?.id ?? "";
+        select.value = isNew ? fallbackTerritory : isJailed ? "prison" : general.pos ?? fallbackTerritory;
+        select.dataset.initialState = isNew ? "" : select.value;
+        select.dataset.isNew = String(isNew);
+        label.append(select);
+        if (isNew && !rows.querySelector("select[data-general-index]")) rows.replaceChildren(label);
+        else rows.append(label);
+    };
     const showPlayer = () => {
         const player = players.find(item => Number(item.id) === Number(playerSelect.value));
+        const prisoners = player?.prisoners ?? [];
+        const jailedGeneralIds = new Set(prisoners.flatMap(batch => batch.generalIds ?? []).map(String));
         byId("adminEditMoney").value = player?.balance?.playerMoney ?? player?.money ?? 0;
         byId("adminEditGlory").value = Number(player?.gloryPoints) || 0;
-        byId("adminEditOwnedBandits").value = territories.filter(item => Number(item.owner) === Number(player?.id)).reduce((sum, item) => sum + (Number(item.bandits) || 0), 0);
-        byId("adminEditBoss").value = player?.boss?.pos ?? "";
-        byId("adminEditGenerals").value = (player?.generals ?? []).map(item => item.pos).filter(value => value != null).join(", ");
-        byId("adminEditPrisoners").value = (player?.prisoners ?? []).reduce((sum, item) => sum + (Number(item.bandits) || 0), 0);
+        byId("adminEditBoss").value = player?.boss?.inPrison || prisoners.some(batch => batch.boss) ? "prison" : player?.boss?.pos ?? "";
+        byId("adminEditBoss").dataset.initialState = byId("adminEditBoss").value;
+        byId("adminEditBossLife").value = player?.life == null || !Number.isFinite(Number(player.life)) ? 3 : Number(player.life);
+        byId("adminEditPrisoners").value = prisoners.reduce((sum, item) => sum + (Number(item.bandits) || 0), 0);
         byId("adminEditEliminated").value = String(Boolean(player?.eliminated));
+        const generalRows = byId("adminEditGenerals");
+        generalRows.replaceChildren();
+        for (const [index, general] of (player?.generals ?? []).entries()) {
+            appendGeneralRow(player, index, general, false, Boolean(general.inPrison || jailedGeneralIds.has(String(general.id))));
+        }
+        if (!(player?.generals ?? []).length) generalRows.textContent = "У игрока нет генералов.";
     };
     const showTerritory = () => {
         const territory = territories.find(item => Number(item.id) === Number(territorySelect.value));
@@ -986,6 +1006,15 @@ export function showAdminGameEditor() {
     byId("adminEditTurn").value = Number(activeGameState.gameState?.turnNumber) || 1;
     showPlayer(); showTerritory(); showKind();
     playerSelect.addEventListener("change", showPlayer);
+    byId("adminEditAddGeneral").addEventListener("click", () => {
+        const player = players.find(item => Number(item.id) === Number(playerSelect.value));
+        const rows = [...byId("adminEditGenerals").querySelectorAll("select[data-general-index]")];
+        if (!territories.length) {
+            byId("adminEditStatus").textContent = "На карте нет территории для размещения генерала.";
+            return;
+        }
+        appendGeneralRow(player, rows.length, {}, true);
+    });
     territorySelect.addEventListener("change", showTerritory);
     kind.addEventListener("change", showKind);
     byId("adminEditClose").addEventListener("click", () => overlay.remove());
@@ -994,19 +1023,36 @@ export function showAdminGameEditor() {
         let playerID = null, territoryID = null;
         if (kind.value === "player") {
             playerID = Number(playerSelect.value);
+            const bossSelect = byId("adminEditBoss");
+            const bossLife = byId("adminEditBossLife");
+            if (!bossSelect.checkValidity()) { bossSelect.reportValidity(); return; }
+            if (!bossLife.checkValidity()) { bossLife.reportValidity(); return; }
             fields.playerMoney = Number(byId("adminEditMoney").value);
             fields.gloryPoints = Number(byId("adminEditGlory").value);
-            fields.ownedBandits = Number(byId("adminEditOwnedBandits").value);
-            fields.bossPos = byId("adminEditBoss").value || null;
-            fields.generalPositions = byId("adminEditGenerals").value.split(",").map(value => value.trim()).filter(Boolean).map(Number);
+            fields.bossLife = Number(bossLife.value);
+            if (bossSelect.value !== bossSelect.dataset.initialState) fields.bossState = bossSelect.value;
+            fields.generalStates = [...byId("adminEditGenerals").querySelectorAll("select[data-general-index]")]
+                .filter(select => select.dataset.isNew === "true" || select.value !== select.dataset.initialState).map(select => {
+                const value = select.value;
+                return { index: Number(select.dataset.generalIndex), isNew: select.dataset.isNew === "true", status: value === "prison" ? "prison" : "territory", territoryID: value };
+            });
             const player = players.find(item => Number(item.id) === playerID);
             const existing = (player?.prisoners ?? []).reduce((sum, item) => sum + (Number(item.bandits) || 0), 0);
             const wanted = Number(byId("adminEditPrisoners").value) || 0;
             fields.prisoners = structuredClone(player?.prisoners ?? []);
             if (wanted !== existing) {
-                fields.prisoners = wanted > 0
-                    ? [{ ...(fields.prisoners[0] ?? {}), raidID: fields.prisoners[0]?.raidID ?? "admin", capturedTerritoryID: fields.prisoners[0]?.capturedTerritoryID ?? 0, bandits: wanted, generalIds: fields.prisoners.flatMap(item => item.generalIds ?? []), boss: fields.prisoners.some(item => item.boss) }]
-                    : [];
+                let remaining = wanted;
+                for (const batch of fields.prisoners) {
+                    const next = Math.min(remaining, Number(batch.bandits) || 0);
+                    batch.bandits = next;
+                    remaining -= next;
+                }
+                if (remaining > 0) {
+                    const adminBatch = fields.prisoners.find(batch => String(batch.raidID) === `admin:${playerID}`);
+                    if (adminBatch) adminBatch.bandits = (Number(adminBatch.bandits) || 0) + remaining;
+                    else fields.prisoners.push({ raidID: `admin:${playerID}`, capturedTerritoryID: 0, bandits: remaining, generalIds: [], boss: false, adminManual: true });
+                }
+                fields.prisoners = fields.prisoners.filter(batch => Number(batch.bandits) > 0 || batch.boss || (batch.generalIds ?? []).length > 0);
             }
             fields.eliminated = byId("adminEditEliminated").value === "true";
         } else if (kind.value === "territory") {
@@ -1026,6 +1072,8 @@ export function showAdminGameEditor() {
         else byId("adminEditStatus").textContent = "Изменения отправлены серверу.";
     });
 }
+
+document.addEventListener("open-admin-game-editor", showAdminGameEditor);
 
 export function showPoliceTensionReport(tension) {
     if (!tension) return;
