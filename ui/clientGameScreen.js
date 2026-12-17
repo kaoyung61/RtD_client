@@ -1,7 +1,7 @@
 import {askRoomState, askMapData} from "../clientRequestFromServer.js";
 import {territoryOnClick} from "../clientGameLogic.js"
 import { activeTerritoriesState, activeGameState } from "../clientGameLogic.js"
-import { adminEditGame } from "../clientGameLogic.js";
+import { adminEditGame, adminReplaceQuest } from "../clientGameLogic.js";
 import { isCurrentRoomAdmin } from "./clientShell.js";
 import { getDeviceAccounts } from "../clientNetwork.js";
 import { reqMoveFromTo, reqAttackFromTo, reqHire, askNextPhase,
@@ -914,13 +914,13 @@ export function showAdminGameEditor() {
     const options = items => items.map(item => `<option value="${esc(item.id)}">${esc(item.name ?? `Территория ${item.id}`)}</option>`).join("");
     const phases = activeGameState.gameSettings?.phaseOrder ?? [];
     modal.innerHTML = `<h2>Редактор игры</h2>
-        <label>Что изменить<select id="adminEditKind"><option value="player">Игрок</option><option value="territory">Территория</option><option value="game">Параметры игры</option></select></label>
+        <label>Что изменить<select id="adminEditKind"><option value="player">Игрок</option><option value="territory">Территория</option><option value="game">Параметры игры</option><option value="quest">Квест игрока</option></select></label>
         <label class="adminEditPlayerField">Игрок<select id="adminEditPlayer">${options(players)}</select></label>
         <label class="adminEditTerritoryField" hidden>Территория<select id="adminEditTerritory">${options(territories)}</select></label>
         <div id="adminEditPlayerFields" class="adminEditFields">
             <label>Деньги<input id="adminEditMoney" type="number" step="1"></label>
             <label>Очки славы<input id="adminEditGlory" type="number" min="0" step="1"></label>
-            <label>Положение босса<select id="adminEditBoss" required><option value="">Выберите территорию или тюрьму</option><option value="prison">В тюрьме</option>${options(territories)}</select></label>
+            <label>Положение босса<select id="adminEditBoss" required></select></label>
             <label>Жизни босса<input id="adminEditBossLife" type="number" min="1" max="100" step="1" required></label>
             <label>Бандиты в тюрьме<input id="adminEditPrisoners" type="number" min="0" step="1"></label>
             <label>Игрок выбыл<select id="adminEditEliminated"><option value="false">Нет</option><option value="true">Да</option></select></label>
@@ -938,6 +938,12 @@ export function showAdminGameEditor() {
             <label>Активный игрок<select id="adminEditActivePlayer">${players.map(player => `<option value="${esc(player.id)}">${esc(player.name)}</option>`).join("")}</select></label>
             <label>Номер хода<input id="adminEditTurn" type="number" min="1" step="1"></label>
         </div>
+        <div id="adminEditQuestFields" class="adminEditFields" hidden>
+            <label>Номер квеста игрока<select id="adminQuestSlot"></select></label>
+            <label>Замена<select id="adminQuestReplacement"><option value="random">Случайный квест</option><option value="choose">Выбрать квест</option></select></label>
+            <label id="adminQuestTypeField" hidden>Квест из колоды<select id="adminQuestType"><option value="">Загружаю список…</option></select></label>
+            <p>Содержание квестов администраторам не показывается.</p>
+        </div>
         <p id="adminEditStatus" role="status"></p>
         <div class="adminEditActions"><button type="button" class="gameModalButton" id="adminEditSave">Применить</button><button type="button" class="gameModalButton gameModalButtonSecondary" id="adminEditClose">Закрыть</button></div>`;
     overlay.append(modal);
@@ -947,28 +953,44 @@ export function showAdminGameEditor() {
     const kind = byId("adminEditKind");
     const playerSelect = byId("adminEditPlayer");
     const territorySelect = byId("adminEditTerritory");
+    const removedGeneralIndexes = new Set();
+    const ownedTerritories = player => territories.filter(item => Number(item.owner) === Number(player?.id));
+    const positionOptions = player => `<option value="">Выберите территорию или тюрьму</option><option value="prison">В тюрьме</option>${options(ownedTerritories(player))}`;
     const appendGeneralRow = (player, index, general, isNew = false, isJailed = false) => {
         const rows = byId("adminEditGenerals");
+        const row = document.createElement("div");
         const label = document.createElement("label");
         label.textContent = `Генерал ${index + 1}`;
         const select = document.createElement("select");
+        select.required = true;
         select.dataset.generalIndex = String(index);
-        select.innerHTML = `<option value="prison">В тюрьме</option>${options(territories)}`;
-        const fallbackTerritory = territories.find(item => Number(item.owner) === Number(player?.id))?.id ?? territories[0]?.id ?? "";
-        select.value = isNew ? fallbackTerritory : isJailed ? "prison" : general.pos ?? fallbackTerritory;
+        select.innerHTML = positionOptions(player);
+        const fallbackTerritory = ownedTerritories(player)[0]?.id ?? "prison";
+        select.value = String(isNew ? fallbackTerritory : isJailed ? "prison" : general.pos ?? "");
         select.dataset.initialState = isNew ? "" : select.value;
         select.dataset.isNew = String(isNew);
         label.append(select);
-        if (isNew && !rows.querySelector("select[data-general-index]")) rows.replaceChildren(label);
-        else rows.append(label);
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "Удалить генерала";
+        remove.addEventListener("click", () => {
+            if (!isNew) removedGeneralIndexes.add(index);
+            row.remove();
+            if (!rows.querySelector("select[data-general-index]")) rows.textContent = "У игрока нет генералов в списке.";
+        });
+        row.append(label, remove);
+        if (!rows.querySelector("select[data-general-index]")) rows.replaceChildren(row);
+        else rows.append(row);
     };
     const showPlayer = () => {
+        removedGeneralIndexes.clear();
         const player = players.find(item => Number(item.id) === Number(playerSelect.value));
         const prisoners = player?.prisoners ?? [];
         const jailedGeneralIds = new Set(prisoners.flatMap(batch => batch.generalIds ?? []).map(String));
         byId("adminEditMoney").value = player?.balance?.playerMoney ?? player?.money ?? 0;
         byId("adminEditGlory").value = Number(player?.gloryPoints) || 0;
-        byId("adminEditBoss").value = player?.boss?.inPrison || prisoners.some(batch => batch.boss) ? "prison" : player?.boss?.pos ?? "";
+        byId("adminEditBoss").innerHTML = positionOptions(player);
+        byId("adminEditBoss").value = String(player?.boss?.inPrison || prisoners.some(batch => batch.boss) ? "prison" : player?.boss?.pos ?? "");
         byId("adminEditBoss").dataset.initialState = byId("adminEditBoss").value;
         byId("adminEditBossLife").value = player?.life == null || !Number.isFinite(Number(player.life)) ? 3 : Number(player.life);
         byId("adminEditPrisoners").value = prisoners.reduce((sum, item) => sum + (Number(item.bandits) || 0), 0);
@@ -992,10 +1014,18 @@ export function showAdminGameEditor() {
         byId("adminEditPlayerFields").hidden = selected !== "player";
         byId("adminEditTerritoryFields").hidden = selected !== "territory";
         byId("adminEditGameFields").hidden = selected !== "game";
+        byId("adminEditQuestFields").hidden = selected !== "quest";
         modal.querySelector(".adminEditPlayerField").hidden = selected !== "player";
         modal.querySelector(".adminEditTerritoryField").hidden = selected !== "territory";
     };
+    const fillQuestSlots = () => {
+        const target = players.find(item => Number(item.id) === Number(playerSelect.value));
+        const size = Number(activeGameState.gameSettings?.questHandSize) || 3;
+        byId("adminQuestSlot").innerHTML = Array.from({ length: size }, (_, index) => `<option value="${index + 1}">Квест ${index + 1}</option>`).join("");
+        byId("adminQuestSlot").disabled = !target || Boolean(target.eliminated);
+    };
     byId("adminEditPolice").value = Number(activeGameState.gameState?.policeLevel) || 0;
+    byId("adminQuestType").innerHTML = (activeGameState.adminQuestCatalog ?? []).map(item => `<option value="${esc(item.id)}">${esc(item.name)}</option>`).join("") || "<option value=\"\">Нет доступных квестов</option>";
     const activePhase = typeof activeGameState.gameState?.activePhase === "number"
         ? phases[activeGameState.gameState.activePhase] : activeGameState.gameState?.activePhase;
     byId("adminEditPhase").value = activePhase ?? phases[0] ?? "";
@@ -1004,24 +1034,37 @@ export function showAdminGameEditor() {
         ? activeGameState.gameSettings?.playerOrder?.[activeIndex - 1] ?? activeIndex : activeIndex;
     byId("adminEditActivePlayer").value = activePlayerID ?? players[0]?.id ?? "";
     byId("adminEditTurn").value = Number(activeGameState.gameState?.turnNumber) || 1;
-    showPlayer(); showTerritory(); showKind();
-    playerSelect.addEventListener("change", showPlayer);
+    showPlayer(); showTerritory(); showKind(); fillQuestSlots();
+    playerSelect.addEventListener("change", () => { showPlayer(); fillQuestSlots(); });
+    const onAdminQuestResult = event => {
+        const result = event.detail;
+        byId("adminEditStatus").textContent = result.text ?? (result.ok ? "Квест заменён." : "Не удалось заменить квест.");
+    };
+    window.addEventListener("admin-quest-result", onAdminQuestResult);
     byId("adminEditAddGeneral").addEventListener("click", () => {
         const player = players.find(item => Number(item.id) === Number(playerSelect.value));
         const rows = [...byId("adminEditGenerals").querySelectorAll("select[data-general-index]")];
-        if (!territories.length) {
-            byId("adminEditStatus").textContent = "На карте нет территории для размещения генерала.";
-            return;
-        }
-        appendGeneralRow(player, rows.length, {}, true);
+        const nextIndex = Math.max((player?.generals ?? []).length - 1, ...rows.map(row => Number(row.dataset.generalIndex))) + 1;
+        appendGeneralRow(player, nextIndex, {}, true);
     });
     territorySelect.addEventListener("change", showTerritory);
     kind.addEventListener("change", showKind);
-    byId("adminEditClose").addEventListener("click", () => overlay.remove());
+    byId("adminQuestReplacement").addEventListener("change", event => {
+        byId("adminQuestTypeField").hidden = event.currentTarget.value !== "choose";
+    });
+    byId("adminEditClose").addEventListener("click", () => { window.removeEventListener("admin-quest-result", onAdminQuestResult); overlay.remove(); });
     byId("adminEditSave").addEventListener("click", () => {
         const fields = {};
         let playerID = null, territoryID = null;
-        if (kind.value === "player") {
+        if (kind.value === "quest") {
+            const replacement = byId("adminQuestReplacement").value;
+            const questId = replacement === "choose" ? byId("adminQuestType").value : null;
+            if (replacement === "choose" && !questId) { byId("adminEditStatus").textContent = "Выберите квест из колоды."; return; }
+            byId("adminEditStatus").textContent = "Отправляю замену…";
+            if (!adminReplaceQuest(Number(playerSelect.value), Number(byId("adminQuestSlot").value), questId)) byId("adminEditStatus").textContent = "Нет соединения с сервером.";
+            else byId("adminEditStatus").textContent = "Замена отправлена серверу.";
+            return;
+        } else if (kind.value === "player") {
             playerID = Number(playerSelect.value);
             const bossSelect = byId("adminEditBoss");
             const bossLife = byId("adminEditBossLife");
@@ -1031,12 +1074,19 @@ export function showAdminGameEditor() {
             fields.gloryPoints = Number(byId("adminEditGlory").value);
             fields.bossLife = Number(bossLife.value);
             if (bossSelect.value !== bossSelect.dataset.initialState) fields.bossState = bossSelect.value;
-            fields.generalStates = [...byId("adminEditGenerals").querySelectorAll("select[data-general-index]")]
+            const generalSelects = [...byId("adminEditGenerals").querySelectorAll("select[data-general-index]")];
+            for (const select of generalSelects) {
+                if (!select.checkValidity()) { select.reportValidity(); return; }
+            }
+            const player = players.find(item => Number(item.id) === playerID);
+            let nextGeneralIndex = (player?.generals ?? []).length;
+            fields.generalStates = generalSelects
                 .filter(select => select.dataset.isNew === "true" || select.value !== select.dataset.initialState).map(select => {
                 const value = select.value;
-                return { index: Number(select.dataset.generalIndex), isNew: select.dataset.isNew === "true", status: value === "prison" ? "prison" : "territory", territoryID: value };
+                const isNew = select.dataset.isNew === "true";
+                return { index: isNew ? nextGeneralIndex++ : Number(select.dataset.generalIndex), isNew, status: value === "prison" ? "prison" : "territory", territoryID: value };
             });
-            const player = players.find(item => Number(item.id) === playerID);
+            for (const index of removedGeneralIndexes) fields.generalStates.push({ index, status: "remove" });
             const existing = (player?.prisoners ?? []).reduce((sum, item) => sum + (Number(item.bandits) || 0), 0);
             const wanted = Number(byId("adminEditPrisoners").value) || 0;
             fields.prisoners = structuredClone(player?.prisoners ?? []);
@@ -2419,9 +2469,17 @@ export function showBattleWindow(battle, myPlayerId) {
     const mapChoice = beginBattleMapChoice(battle, myPlayerId);
     let retreatPrompt = "";
     if (battle.status === "await_retreat_confirmation" && localPlayerIDs.has(Number(battle.pendingRetreatRequest?.playerID))) {
-        retreatPrompt = `<div class="battleDecisionPrompt"><span>Вы действительно хотите отступить?</span><button type="button" class="battlePromptButton" data-prompt-kind="retreat" data-player-id="${battle.pendingRetreatRequest.playerID}" data-answer="yes">Да</button><button type="button" class="battlePromptButton" data-prompt-kind="retreat" data-player-id="${battle.pendingRetreatRequest.playerID}" data-answer="no">Нет</button></div>`;
+        retreatPrompt = `<section class="battleDecisionPrompt" role="dialog" aria-modal="true" aria-labelledby="battleDecisionTitle">
+            <strong class="battleDecisionPlayer">${escapeModalText(battleParticipantName(battle.pendingRetreatRequest.playerID))}</strong>
+            <span class="battleDecisionQuestion" id="battleDecisionTitle">Вы точно хотите отступить?</span>
+            <div class="battleDecisionButtons"><button type="button" class="battlePromptButton" data-prompt-kind="retreat" data-player-id="${battle.pendingRetreatRequest.playerID}" data-answer="yes">Да</button><button type="button" class="battlePromptButton" data-prompt-kind="retreat" data-player-id="${battle.pendingRetreatRequest.playerID}" data-answer="no">Нет</button></div>
+        </section>`;
     } else if (battle.status === "await_backshot_decision" && localPlayerIDs.has(Number(battle.pendingBackshot?.shooterID))) {
-        retreatPrompt = `<div class="battleDecisionPrompt"><span>${escapeModalText(battleParticipantName(battle.pendingBackshot?.retreatingPlayerID))} отступил. Выстрелить в спину?</span><button type="button" class="battlePromptButton" data-prompt-kind="backshot" data-player-id="${battle.pendingBackshot.shooterID}" data-answer="yes">Да</button><button type="button" class="battlePromptButton" data-prompt-kind="backshot" data-player-id="${battle.pendingBackshot.shooterID}" data-answer="no">Нет</button></div>`;
+        retreatPrompt = `<section class="battleDecisionPrompt" role="dialog" aria-modal="true" aria-labelledby="battleDecisionTitle">
+            <strong class="battleDecisionPlayer">${escapeModalText(battleParticipantName(battle.pendingBackshot?.retreatingPlayerID))}</strong>
+            <span class="battleDecisionQuestion" id="battleDecisionTitle">Отступает. Выстрелить в спину?</span>
+            <div class="battleDecisionButtons"><button type="button" class="battlePromptButton" data-prompt-kind="backshot" data-player-id="${battle.pendingBackshot.shooterID}" data-answer="yes">Да</button><button type="button" class="battlePromptButton" data-prompt-kind="backshot" data-player-id="${battle.pendingBackshot.shooterID}" data-answer="no">Нет</button></div>
+        </section>`;
     }
     const sideData = [
         { role: "defender", title: "Защитник", id: Number(battle.defenderID ?? battle.defender?.playerID), side: battle.defender,
@@ -2505,7 +2563,7 @@ export function showBattleWindow(battle, myPlayerId) {
     const sideHat = `<span class="battleCenterEmblem" aria-hidden="true"><i class="battleHatCrown"></i><b class="battleHatBrim"></b></span>`;
     modal.innerHTML = `<header class="battleWindowHeading">Бой за территорию ${battle.toTerrID}<small>${battle.fromTerrID} → ${battle.toTerrID}</small></header>
         <div class="battleDuelField">${sideMarkup}<div class="battleCenterDivider">${sideHat}<span class="battlePhaseStatus" role="status">${phaseStatus}</span>${sideHat}</div></div>
-        <div class="battleMapPrompt" id="battleMapPrompt">${mapChoice ? "Выбор места отступления · отметьте территорию на карте" : ""}${retreatPrompt}${renderBackshotResult(battle, battle.backshotResult, animateBackshotWhenReady)}</div>`;
+        <div class="battleMapPrompt${retreatPrompt ? " battleDecisionActive" : ""}" id="battleMapPrompt">${mapChoice ? "Выбор места отступления · отметьте территорию на карте" : ""}${retreatPrompt}${renderBackshotResult(battle, battle.backshotResult, animateBackshotWhenReady)}</div>`;
     modal.querySelectorAll(".battleRollButton").forEach(button => {
         const role = button.closest(".battleSide")?.classList.contains("battleSide-defender") ? "defender" : "attacker";
         button.textContent = `Бросить кубики (${role === "defender" ? defenderDiceCount : attackerDiceCount})`;

@@ -16,6 +16,22 @@
 	z-index: 99;
 }
 
+#clientVersion {
+	position: fixed;
+	top: max(8px, env(safe-area-inset-top));
+	left: max(8px, env(safe-area-inset-left));
+	z-index: 101;
+	padding: 4px 7px;
+	border: 1px solid rgba(202, 194, 136, .6);
+	border-radius: 4px;
+	color: #e7dfbd;
+	background: rgba(18, 18, 17, .78);
+	font: 11px/1.2 Arial, sans-serif;
+	letter-spacing: .02em;
+	text-shadow: 0 1px 2px #000;
+	pointer-events: none;
+}
+
 #logo_img {
 	position: fixed;
 	top: 5%;

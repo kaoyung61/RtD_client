@@ -190,6 +190,14 @@ export function adminEditGame(request) {
     return sendtoServer("adminEditGame", { ...request, roomID: activeGameState.roomID }, adminPlayerID);
 }
 
+export function adminReplaceQuest(targetPlayerID, slot, questId = null) {
+    if (!activeGameState) return false;
+    const adminPlayerID = Number(JSON.parse(localStorage.getItem("activeRoom") || "null")?.adminPlayerID);
+    const adminAccount = getDeviceAccounts().find(account => Number(account.playerID) === adminPlayerID);
+    if (!adminAccount) return false;
+    return sendtoServer("adminReplaceQuest", { roomID: activeGameState.roomID, targetPlayerID: Number(targetPlayerID), slot: Number(slot), questId }, adminPlayerID);
+}
+
 export function chooseDoubleAttackGlory(battleID, share) {
     if (!activeGameState || !myPlayerInfo) return;
     sendtoServer("chooseDoubleAttackGlory", {
@@ -227,6 +235,7 @@ export function updateRoomState(newRoomState, awardOrder = []) {
     //console.log(newRoomState);
     activeTerritoriesState = newRoomState.territoriesState;
     activeGameState=newRoomState;
+    if (newRoomState.adminQuestCatalog) activeGameState.adminQuestCatalog = newRoomState.adminQuestCatalog;
     localStorage.setItem("activeRoom", JSON.stringify({ ...activeRoom,
         name: newRoomState.roomName ?? activeRoom.name, map: newRoomState.roomMap ?? activeRoom.map,
         maxPlayers: newRoomState.maxPlayers ?? activeRoom.maxPlayers,

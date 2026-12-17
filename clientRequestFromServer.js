@@ -33,24 +33,29 @@ let questPromptActive = false;
 let questPromptTimer = null;
 
 function questConditionMatches(condition, facts) {
-    const keys = Object.keys(condition ?? {});
-    const targetIndependentDoubleAttack = keys.length === 1 && Object.hasOwn(condition, "doubleAttack");
-    const captureOutcomeCondition = condition.success === true
-        && (condition.monopoly !== undefined || condition.territory !== undefined || condition.targetOwner !== undefined);
-    if (facts.policeTarget && condition.targetOwner !== "police" && !targetIndependentDoubleAttack && !captureOutcomeCondition) return false;
-    if (facts.freeTarget && !targetIndependentDoubleAttack) return false;
-    return Object.entries(condition ?? {}).every(([key, expected]) => {
+    for (const [key, expected] of Object.entries(condition ?? {})) {
         const actual = facts[key];
-        if (typeof expected === "boolean") return Boolean(actual) === expected;
-        if (typeof expected === "number") return Number(actual) === expected;
-        if (typeof expected === "string") {
-            const m = expected.match(/^\s*(<=|>=|<|>|=)?\s*(-?\d+)\s*$/);
-            if (!m) return actual === expected;
-            const value = Number(actual), target = Number(m[2]);
-            return ({ "<": value < target, ">": value > target, "<=": value <= target, ">=": value >= target, "=": value === target })[m[1] || "="];
+        if (key === "success" || typeof expected === "boolean") {
+            if (Boolean(actual) !== Boolean(expected)) return false;
+            continue;
         }
-        return false;
-    });
+        if (typeof expected === "string" && !/^\s*(<=|>=|<|>|=)?\s*-?\d+\s*$/.test(expected)) {
+            if (actual !== expected) return false;
+            continue;
+        }
+        let comparator;
+        if (typeof expected === "number") comparator = value => value === expected;
+        else {
+            const match = String(expected).match(/^\s*(<=|>=|<|>|=)?\s*(-?\d+)\s*$/);
+            if (!match) return false;
+            const operator = match[1] || "=", target = Number(match[2]);
+            comparator = value => ({ "<": value < target, ">": value > target, "<=": value <= target,
+                ">=": value >= target, "=": value === target })[operator];
+        }
+        const numericActual = Number(actual);
+        if (!Number.isFinite(numericActual) || !comparator(numericActual)) return false;
+    }
+    return true;
 }
 
 function questTurnKey(roomID, playerID, turnSerial, deckId = "") {
@@ -233,6 +238,9 @@ export async function client_AntwortFromServer(input, context = {}) {
         })); return;
         case "roomInviteSent": window.dispatchEvent(new CustomEvent("room-invite-sent", { detail: input })); return;
         case "roomState":   {return     gotRoomState(input.data);}
+        case "adminQuestResult":
+            window.dispatchEvent(new CustomEvent("admin-quest-result", { detail: input }));
+            return;
         case "roomSettingsUpdated": {
             const currentRoom = JSON.parse(localStorage.getItem("activeRoom") || "null");
             if (currentRoom && Number(currentRoom.id) === Number(input.room?.id)) {
