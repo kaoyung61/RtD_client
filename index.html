@@ -1,39 +1,60 @@
 <!DOCTYPE html>
+<!-- Первая строка выбирает современный режим HTML, а lang сообщает браузеру, что интерфейс на русском языке. -->
 <html lang="ru">
 
+<!-- До показа поля браузеру нужны настройки текста, размеров окна и порядка загрузки стилей. -->
 <head>
+<!-- Читаем файл в кодировке UTF-8, чтобы русские буквы отображались правильно. -->
 <meta charset="UTF-8">
+<!-- Подгоняем ширину страницы под экран телефона. Начальный и наибольший масштаб равны единице, ручное масштабирование отключено. -->
 <meta name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<!-- Название, которое появляется на вкладке браузера. -->
 <title>Rise to Dominion</title>
+<!-- При добавлении игры на домашний экран используем короткую подпись под значком и просим открыть игру в -->
+<!-- отдельном окне. -->
 <meta name="application-name" content="Rise to Dominion">
 <meta name="apple-mobile-web-app-title" content="RTD">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<!-- Предлагаем браузеру тёмный цвет для области вокруг страницы. -->
 <meta name="theme-color" content="#1d1d1b">
+<!-- Из файла описания браузер берёт параметры установки игры и её значки. -->
 <link rel="manifest" href="manifest.json">
+<!-- Для запуска с домашнего экрана и для вкладки браузер выбирает значки отсюда. -->
 <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192x192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192x192.png">
 <link rel="stylesheet" href="css/mainStyle.css">
 <link rel="stylesheet" href="css/startscreenStyle.css">
+<!-- Сначала задаём расположение карты и панелей, затем окон, которые временно перекрывают поле. -->
 <link rel="stylesheet" href="css/gamescreenStyle.css">
 <link rel="stylesheet" href="css/modalwindowStyle.css">
+<!-- Меню аккаунтов и настройки могут открываться поверх уже оформленного стола, поэтому их правила идут -->
+<!-- последними. -->
 <link rel="stylesheet" href="css/deviceMenuStyle.css">
 </head>
 
+<!-- Стартовую область можно скрыть целиком при входе за стол, не удаляя форму входа и список комнат. -->
 <body>
     <div id="startScreen" style="height:100%;">
+        <!-- Отдельный слой фона лежит за логотипом и формами. -->
         <div id ="gray_back"></div>
         <!-- Update this timestamp whenever the client is changed. -->
-        <div id="clientVersion" aria-label="Версия игры" style="position:fixed;top:8px;left:8px;z-index:9999;display:block;padding:4px 7px;border:1px solid rgba(202,194,136,.75);border-radius:4px;color:#e7dfbd;background:rgba(18,18,17,.88);font:12px/1.2 Arial,sans-serif;pointer-events:none;">17.12.2026 10:40</div>
+        <!-- Здесь вручную указывают версию клиента. Подпись закреплена у верхнего левого угла и пропускает нажатия к игре. -->
+        <div id="clientVersion" aria-label="Версия игры" style="position:fixed;top:8px;left:8px;z-index:9999;display:block;padding:4px 7px;border:1px solid rgba(202,194,136,.75);border-radius:4px;color:#e7dfbd;background:rgba(18,18,17,.88);font:12px/1.2 Arial,sans-serif;pointer-events:none;">20.12.2026 21:24</div>
         
+        <!-- Показываем логотип, а при недоступном рисунке его текстовое описание. -->
         <img id="logo_img" src="img/logo.png" alt="Логотип">
+        <!-- В этот пустой блок clientLoginScreen.js поместит форму входа или регистрации. -->
         <div id="loginScreen" class="login_modal"></div>
+        <!-- Здесь тот же модуль покажет комнаты после входа. -->
         <div id="lobbyScreen" class="login_modal"></div>
     </div>
 
+    <!-- Отдельная область для карты, фигур и панелей. Её заполняет clientGameScreen.js. -->
     <div id="gameScreen" class="game_modal"></div>
 
+    <!-- Запускаем главный модуль браузера. Он подключит другие файлы клиента, создаст меню и откроет связь с сервером. -->
     <script type="module" src="clientMain.js"></script>
 
 </body>

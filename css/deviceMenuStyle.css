@@ -1,24 +1,33 @@
+/* Верхнее меню остаётся над картой при прокрутке. Его высота совпадает с отступом, который поле оставляет */
+/* сверху. */
 #deviceTopBar {
     position: fixed;
     z-index: 2000;
     top: 0;
     left: 0;
     right: 0;
+    /* До открытия меню устройства не показываем незаполненную панель. */
     display: none;
     align-items: center;
     gap: 8px;
+    /* Включаем отступы в высоту полосы, чтобы её нижняя граница не перекрыла верх карты. */
     height: 50px;
     box-sizing: border-box;
     padding: 0 12px 0 18px;
     color: #f4ead2;
     font: 500 14px/1.2 system-ui, sans-serif;
+    /* Тёмная подложка и граница отделяют подписи от пёстрого рисунка поля. */
     border-bottom: 1px solid rgba(226,193,132,.35);
     background: rgba(24,27,31,.97);
     box-shadow: 0 3px 12px rgba(0,0,0,.3);
 }
+/* После появления панели кнопки и сведения об аккаунте выстраиваются в одну строку. */
 #deviceTopBar.visible { display: flex; }
+/* Прозрачная область под меню перехватывает нажатие снаружи. После закрытия она должна полностью освободить */
+/* карту. */
 #topBarPopoverBackdrop { position: fixed; z-index: 1999; inset: 0; background: transparent; }
 #topBarPopoverBackdrop[hidden] { display: none; }
+/* Длинное имя сокращается первым. Кнопки справа остаются доступны даже при нехватке ширины. */
 .deviceTopBarStatus {
     flex: 1;
     min-width: 0;
@@ -27,13 +36,17 @@
     white-space: nowrap;
     font-weight: 650;
 }
+/* Для действий оставляем общее место у правого края. Значки не должны сжиматься вслед за именем. */
 .deviceTopBarButtons { display: flex; flex: 0 1 auto; min-width: 0; margin-left: auto; align-items: center; gap: 8px; height: 100%; }
 .deviceTopBarButtons > .questTopBar { flex: 0 0 auto; min-width: 0; height: 100%; display: flex; align-items: center; }
+/* Вне комнаты панели игры скрыты. Явное правило скрытия имеет приоритет над расположением кнопок в ряд. */
 .deviceTopBarButtons > .questTopBar[hidden] { display: none; }
 .deviceTopBarButtons > .questTopBar > button { width: auto; }
+/* Кнопки меню и заданий сохраняют подходящий для нажатия размер рядом со строкой статуса. */
 .deviceMenu { flex: 0 0 auto; }
 .questTopBar { position: relative; flex: 0 0 auto; }
 .questTopBar[hidden] { display: none; }
+/* У квестов, счёта и статуса одинаковая область нажатия. Переключаться между ними можно в одной строке. */
 #questTopBarButton, #gloryTopBarButton, #statusTopBarButton {
     min-height: 34px;
     padding: 6px 12px;
@@ -45,7 +58,10 @@
     font: inherit;
     font-weight: 650;
 }
+/* Подсветка показывает, какую панель откроет кнопка. */
 #questTopBarButton:hover, #gloryTopBarButton:hover, #statusTopBarButton:hover { background: rgba(255,255,255,.1); }
+/* Личные задания появляются над полем по запросу. Ограничиваем размер панели, чтобы длинная рука не вышла за */
+/* экран. */
 #questPanel {
     position: absolute;
     top: calc(100% + 8px);
@@ -60,7 +76,9 @@
     background: rgba(30,30,30,.98);
     box-shadow: 0 12px 32px rgba(0,0,0,.48);
 }
+/* Перечень карт виден, только пока игрок держит панель открытой. */
 #questPanel.is-open { display: block; }
+/* Для проверки счёта достаточно раскрыть таблицу поверх карты. Длинный список не должен растянуть само поле. */
 #gloryPanel {
     position: absolute;
     top: calc(100% + 8px);
@@ -75,30 +93,42 @@
     background: rgba(30,30,30,.98);
     box-shadow: 0 12px 32px rgba(0,0,0,.48);
 }
+/* Открывая счёт, сохраняем доступ к верхним кнопкам. Панели занимают ширину окна с полями по краям. */
 #gloryPanel.is-open { display: block; }
 #questPanel, #gloryPanel, #statusPanel { position: fixed; top: 58px; right: 10px; left: 10px; width: auto; }
+/* Состояние игрока и полиции появляется по запросу и остаётся читаемым на любой карте. */
 #statusPanel { display: none; box-sizing: border-box; padding: 10px; color: #f4ead2; border: 1px solid #8b7652; border-radius: 9px; background: rgba(30,30,30,.98); box-shadow: 0 12px 32px rgba(0,0,0,.48); }
 #statusPanel.is-open { display: block; }
+/* Подсветка активной вкладки помогает понять, чьи показатели сейчас видны. */
 .statusTabs { display: flex; gap: 7px; margin-bottom: 10px; }
 .statusTab { flex: 1; min-height: 36px; color: #f4ead2; border: 1px solid rgba(226,193,132,.35); border-radius: 6px; background: rgba(255,255,255,.04); cursor: pointer; font: inherit; }
 .statusTab.is-active { border-color: #cabb84; background: rgba(202,194,136,.18); }
+/* Каждой величине даём подпись и значение. Выделение чисел помогает быстро сверить ресурсы перед ходом. */
 .statusTabContent h2 { margin: 2px 3px 10px; font-size: 15px; }
 .statusGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .statusGrid > div { display: flex; min-height: 54px; flex-direction: column; justify-content: center; gap: 4px; padding: 8px 10px; border: 1px solid rgba(202,194,136,.28); border-radius: 6px; background: rgba(255,255,255,.04); }
 .statusGrid span { color: #c9bd96; font-size: 12px; }
 .statusGrid strong { color: #fff4dc; font-size: 17px; }
+/* Длинному показателю отдаём всю строку, чтобы его не обрезал соседний столбец. */
 .statusGrid .statusWide { grid-column: 1 / -1; }
+/* Разделяем строки игроков, чтобы при сравнении очков было легче следить за местом каждого в таблице. */
 #gloryPanel h2 { margin: 2px 3px 10px; font-size: 15px; }
 #gloryPanelPlayers { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 7px 0; max-height: min(55vh, 480px); overflow-y: auto; }
+/* Пояснение о результате проверки задания остаётся отдельно от текста карточек. */
 #questPanelCards { display: grid; gap: 7px; max-height: min(55vh, 480px); overflow-y: auto; }
 #questPanelStatus { display: block; margin: 5px 2px 2px; color: #d8c79e; }
+/* Каждое задание получает свою границу. Мелкая подпись под условием указывает фазу проверки. */
 .quest-card { display: grid; gap: 4px; padding: 9px; border: 1px solid rgba(202,194,136,.4); border-radius: 6px; background: rgba(255,255,255,.04); }
 .quest-card small { color: #c9bd96; }
+/* Очки и имя образуют одну цветную строку. Её оттенок соответствует фигурам на карте. */
 .glory-player-row { display: contents; }
 .glory-player-points, .glory-player-name { min-height: 48px; box-sizing: border-box; display: flex; align-items: center; border-top: 1px solid var(--glory-player-color, #8b7652); border-bottom: 1px solid var(--glory-player-color, #8b7652); background: rgba(255,255,255,.04); background: color-mix(in srgb, var(--glory-player-color, #8b7652) 20%, #1e1e1e); color: #fff4dc; }
+/* Для очков сохраняем место под несколько цифр. Цветная полоса помогает найти своего игрока. */
 .glory-player-points { min-width: 3ch; justify-content: flex-end; padding: 5px 10px 5px 8px; border-left: 5px solid var(--glory-player-color, #8b7652); border-radius: 6px 0 0 6px; font-size: 18px; font-weight: 750; text-align: right; }
+/* Если имя слишком длинное, сокращаем его с многоточием, сохраняя видимым счёт. */
 .glory-player-name { min-width: 0; overflow: hidden; padding: 5px 9px; border-right: 1px solid var(--glory-player-color, #8b7652); border-radius: 0 6px 6px 0; font-size: clamp(18px, 4vw, 23px); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .glory-player-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* У кнопки устройства своё постоянное место, чтобы меню можно было открыть из любой панели. */
 .deviceMenu { position: relative; }
 #deviceMenuButton {
     display: grid;
@@ -114,6 +144,7 @@
     font-size: 24px;
     line-height: 1;
 }
+/* Список действий раскрывается над полем. В закрытом виде он не должен перехватывать щелчки по карте. */
 .deviceMenuPanel {
     position: absolute;
     top: calc(100% + 5px);
@@ -126,6 +157,7 @@
     background: rgba(24, 27, 31, .98);
     box-shadow: 0 12px 32px rgba(0,0,0,.48);
 }
+/* Открытые пункты располагаются друг под другом, чтобы каждый можно было выбрать отдельно. */
 .deviceMenuPanel.open { display: grid; }
 .deviceMenuPanel button {
     width: 100%;
@@ -137,23 +169,28 @@
     background: transparent;
     cursor: pointer;
 }
+/* Цвет наведения показывает текущий пункт. Действия администратора скрываются, когда недоступны на этом */
+/* устройстве. */
 .deviceMenuPanel button:hover { background: rgba(255,255,255,.1); }
 #startNewGameMenuItem[hidden] { display: none; }
 #roomAdminMenuToggle[hidden],
 #roomAdminSubmenu[hidden] { display: none; }
 #deviceSettingsButton[hidden] { display: none; }
+/* Список аккаунтов раскрывается внутри меню, оставляя различимыми основные действия. */
 .deviceAccountsSubmenu {
     display: none;
     padding: 4px 0 4px 10px;
     border-left: 1px solid rgba(226,193,132,.28);
 }
 .deviceAccountsSubmenu.open { display: grid; }
+/* Подложка перекрывает поле, пока игрок вводит данные или меняет настройки. */
 .deviceDialogOverlay {
     position: fixed;
     inset: 0;
     z-index: 2100;
     background: rgba(0,0,0,.68);
 }
+/* Окно ограничиваем размерами экрана. Длинные формы должны прокручиваться отдельно от игры. */
 .deviceDialog {
     position: fixed;
     z-index: 2101;
@@ -171,27 +208,41 @@
     background: #252525;
     box-shadow: 0 14px 42px rgba(0,0,0,.6);
 }
+/* Настройкам комнаты нужно больше места, чем короткой форме входа. Границы объединяют связанные правила. */
 .roomSettingsDialog { width: min(620px, calc(100vw - 24px)); }
 .roomSettingsDialog fieldset { margin: 14px 0; padding: 10px 12px; border: 1px solid rgba(226,193,132,.35); border-radius: 8px; }
+/* Отделяем название раздела от пояснения, чтобы подсказку не приняли за значение поля. */
 .roomSettingsDialog legend { padding: 0 6px; color: #e2c184; }
 .roomSettingsDialog .roomSettingsIntro, .roomSettingsDialog .settingsHint { color: #c9c0ad; font-size: 13px; }
+/* У каждого варианта захвата департамента есть подпись и переключатель. Оставляем их рядом даже при переносе */
+/* длинного пояснения. */
 .roomSettingsDialog .settingsPoliceDepartmentRules { display: grid; gap: 8px; margin: 8px 0 14px; }
 .roomSettingsDialog .settingsPoliceDepartmentRules label { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 8px; }
 .roomSettingsDialog .settingsPoliceDepartmentRules input { margin-top: 3px; }
 .roomSettingsDialog .settingsPoliceDepartmentRules small { display: block; margin-top: 2px; color: #c9c0ad; font-size: 12px; line-height: 1.4; }
+/* В очереди каждая строка представляет игрока или фазу. Кнопки перестановки находятся рядом со своей строкой. */
 .roomSettingsDialog .settingsOrderList { display: grid; gap: 6px; margin: 8px 0 14px; padding-left: 24px; }
 .roomSettingsDialog .settingsOrderList li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
 .roomSettingsDialog .settingsOrderList button { min-width: 38px; min-height: 34px; margin-left: 5px; padding: 4px 8px; }
+/* Недоступная стрелка показывает, что дальше в эту сторону передвинуть строку нельзя. */
 .roomSettingsDialog .settingsOrderList button:disabled { opacity: .4; }
+/* Текущий цвет игрока служит кнопкой для открытия палитры. */
 .roomSettingsDialog .settingsOrderList .settingsPlayerColorButton { flex: 1; min-width: 0; margin: 0; padding: 6px 8px; text-align: left; background: transparent; border-color: transparent; font-weight: 700; }
+/* Образцы располагаем сеткой, выбранный отмечаем дополнительно, чтобы его можно было найти и среди похожих */
+/* оттенков. */
 .roomSettingsDialog .playerColorPicker { display: grid; grid-template-columns: repeat(6, minmax(36px, 1fr)); gap: 8px; margin: 2px 0 10px 26px; padding: 10px; border: 1px solid rgba(226,193,132,.3); border-radius: 8px; background: rgba(0,0,0,.24); }
 .roomSettingsDialog .playerColorSwatch { display: block; width: 100%; min-width: 36px; min-height: 38px; margin: 0; padding: 0; border: 2px solid rgba(255,255,255,.55); border-radius: 7px; background: var(--player-swatch); cursor: pointer; touch-action: manipulation; }
 .roomSettingsDialog .playerColorSwatch[aria-pressed="true"] { outline: 3px solid #fff4d2; outline-offset: 2px; }
+/* На телефоне оставляем по четыре крупных образца в ряд для удобного выбора пальцем. */
 @media (max-width: 600px) { .roomSettingsDialog .playerColorPicker { grid-template-columns: repeat(4, minmax(42px, 1fr)); gap: 9px; margin-left: 0; } .roomSettingsDialog .playerColorSwatch { min-height: 44px; } }
+/* Флажки не должны растягиваться на всю ширину, как текстовое поле. Держим их рядом с соответствующими */
+/* подписями. */
 .roomSettingsDialog .settingsOrderList li > input[type="checkbox"] { width: 18px; min-height: 18px; flex: 0 0 18px; }
 .roomSettingsDialog .roomSettingsCheck { display: flex; grid-template-columns: auto 1fr; align-items: center; justify-content: start; }
 .roomSettingsDialog .roomSettingsCheck input { width: 18px; min-height: 18px; }
+/* Результат сохранения показываем в самом окне настроек. Он не должен смешиваться с названиями полей. */
 .roomSettingsDialog #deviceSettingsStatus { min-height: 1.2em; color: #f0ca82; }
+/* Заголовок отделяет задачу окна от подписей. Под каждой подписью помещается её поле ввода. */
 .deviceDialog h2 { margin: 0 0 16px; text-align: center; font-size: 20px; }
 .deviceDialog label { display: grid; gap: 6px; margin: 12px 0; }
 .deviceDialog input, .deviceDialog select, .deviceDialog textarea {
@@ -204,8 +255,11 @@
     border-radius: 6px;
     background: #fffdf7;
 }
+/* Для длинного текста оставляем больше места. Отключённые поля визуально отличаются от редактируемых. */
 .deviceDialog textarea { min-height: 88px; resize: vertical; font: inherit; line-height: 1.4; }
 .deviceDialog select:disabled { color: #777; background: #e5e1d8; }
+/* Подтверждение и отмена располагаются отдельной группой после полей, одинаковые кнопки получают сопоставимые */
+/* размеры. */
 .deviceDialogActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .deviceDialog button, .deviceAccountRow button {
     min-height: 36px;
@@ -216,6 +270,7 @@
     background: #51432e;
     cursor: pointer;
 }
+/* Имя аккаунта и его кнопка выхода остаются в одной строке, чтобы случайно не отключить другого участника. */
 .deviceAccountRow {
     display: flex;
     align-items: center;
@@ -224,6 +279,7 @@
     padding: 9px 0;
     border-bottom: 1px solid rgba(255,255,255,.12);
 }
+/* Короткая подсказка видна над текущим экраном. Ради неё не нужно закрывать меню или покидать игру. */
 .deviceInlineMessage {
     position: fixed;
     z-index: 2200;
@@ -236,14 +292,19 @@
     border-radius: 8px;
     background: #3c2e25;
 }
+/* При большом числе комнат прокручивается список. Область выбора охватывает всю строку, включая промежутки */
+/* между подписями. */
 #lobby_Table_Container { overflow: auto; }
 #lobby_Table tbody tr { cursor: pointer; }
 #lobby_Table td, #lobby_Table th { padding: 10px 12px; }
+/* На узком экране уменьшаем высоту верхней полосы и промежутки. У карты предусмотрен такой же отступ в */
+/* мобильном режиме. */
 @media (max-width: 600px) {
     #deviceTopBar { height: 46px; padding: 0 8px 0 12px; gap: 6px; font-size: 12px; }
     #deviceMenuButton { width: 34px; height: 34px; }
     #questTopBarButton, #gloryTopBarButton, #statusTopBarButton { min-height: 32px; padding: 5px 6px; }
     .deviceTopBarButtons { gap: 5px; }
+    /* Для длинной формы настройки стола используем больше доступной ширины телефона. */
     .roomSettingsDialog { max-height: calc(100dvh - 24px); padding: 16px; }
 }
 
