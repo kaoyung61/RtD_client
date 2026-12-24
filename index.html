@@ -24,14 +24,27 @@
 <!-- Для запуска с домашнего экрана и для вкладки браузер выбирает значки отсюда. -->
 <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192x192.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192x192.png">
-<link rel="stylesheet" href="css/mainStyle.css">
-<link rel="stylesheet" href="css/startscreenStyle.css">
+<link rel="stylesheet" href="css/mainStyle.css?v=20261220-2130">
+<link rel="stylesheet" href="css/startscreenStyle.css?v=20261220-2130">
 <!-- Сначала задаём расположение карты и панелей, затем окон, которые временно перекрывают поле. -->
-<link rel="stylesheet" href="css/gamescreenStyle.css">
-<link rel="stylesheet" href="css/modalwindowStyle.css">
+<link rel="stylesheet" href="css/gamescreenStyle.css?v=20261220-2130">
+<link rel="stylesheet" href="css/modalwindowStyle.css?v=20261220-2130">
 <!-- Меню аккаунтов и настройки могут открываться поверх уже оформленного стола, поэтому их правила идут -->
 <!-- последними. -->
-<link rel="stylesheet" href="css/deviceMenuStyle.css">
+<link rel="stylesheet" href="css/deviceMenuStyle.css?v=20261220-2130">
+<script type="importmap">
+{
+  "imports": {
+    "./clientConfig.js": "./clientConfig.js?v=20261220-2130",
+    "./clientNetwork.js": "./clientNetwork.js?v=20261220-2130",
+    "./clientRequestFromServer.js": "./clientRequestFromServer.js?v=20261220-2130",
+    "./clientGameLogic.js": "./clientGameLogic.js?v=20261220-2130",
+    "./ui/clientGameScreen.js": "./ui/clientGameScreen.js?v=20261220-2130",
+    "./ui/clientLoginScreen.js": "./ui/clientLoginScreen.js?v=20261220-2130",
+    "./ui/clientShell.js": "./ui/clientShell.js?v=20261220-2130"
+  }
+}
+</script>
 </head>
 
 <!-- Стартовую область можно скрыть целиком при входе за стол, не удаляя форму входа и список комнат. -->
@@ -41,7 +54,7 @@
         <div id ="gray_back"></div>
         <!-- Update this timestamp whenever the client is changed. -->
         <!-- Здесь вручную указывают версию клиента. Подпись закреплена у верхнего левого угла и пропускает нажатия к игре. -->
-        <div id="clientVersion" aria-label="Версия игры" style="position:fixed;top:8px;left:8px;z-index:9999;display:block;padding:4px 7px;border:1px solid rgba(202,194,136,.75);border-radius:4px;color:#e7dfbd;background:rgba(18,18,17,.88);font:12px/1.2 Arial,sans-serif;pointer-events:none;">20.12.2026 21:24</div>
+        <div id="clientVersion" aria-label="Версия игры" style="position:fixed;top:8px;left:8px;z-index:9999;display:block;padding:4px 7px;border:1px solid rgba(202,194,136,.75);border-radius:4px;color:#e7dfbd;background:rgba(18,18,17,.88);font:12px/1.2 Arial,sans-serif;pointer-events:none;">20.12.2026 21:30</div>
         
         <!-- Показываем логотип, а при недоступном рисунке его текстовое описание. -->
         <img id="logo_img" src="img/logo.png" alt="Логотип">
@@ -55,7 +68,7 @@
     <div id="gameScreen" class="game_modal"></div>
 
     <!-- Запускаем главный модуль браузера. Он подключит другие файлы клиента, создаст меню и откроет связь с сервером. -->
-    <script type="module" src="clientMain.js"></script>
+    <script type="module" src="clientMain.js?v=20261220-2130"></script>
 
 </body>
 </html>

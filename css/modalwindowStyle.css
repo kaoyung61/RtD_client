@@ -579,14 +579,14 @@
 .policeTensionReason { white-space: pre-line; text-align: center; }
 /* Отдельный ряд показывает все кубики полиции, в том числе второй кубик после нападения на неё. */
 .policeDiceResults { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-.policeDiceResults .battleDiceRow { width: 76px; flex: 0 0 76px; justify-content: center; }
-.policeDiceResults .battleDieSlot { width: 76px; height: 76px; flex: 0 0 76px; }
-/* Под каждым броском есть место для пояснения. При отсутствии бросков выводится отдельное сообщение. */
-.policeDieResult { display: grid; place-items: center; width: 42px; height: 42px; color: #222; font-size: 19px; font-weight: 800; border-radius: 8px; background: #f4ead2; }
-.policeDieResult small { color: #5b4b30; font-size: 10px; }
+/* Числовые квадраты одинакового размера для всех результатов полиции. */
+.policeDieResult { display: grid; place-items: center; box-sizing: border-box; width: 52px; height: 52px; color: #25211a; font-size: 24px; font-weight: 800; border: 1px solid #c8b99a; border-radius: 3px; background: #f4ead2; }
 .policeNoDice { color: #c8baa0; font-size: 13px; }
 /* Отделяем правило срабатывания облавы от её фактического результата и кнопки закрытия отчёта. */
 .policeTensionRule { text-align: center; color: #d5c6a7; }
+.policeRaidDice { display: flex; justify-content: center; gap: 12px; margin: 12px 0; }
+.policeRaidDie { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 90px; }
+.policeRaidDie small { font-size: 11px; }
 .policeThresholdResults { display: grid; gap: 5px; margin: 12px 0; padding: 10px 12px; font-size: 13px; border-radius: 7px; background: rgba(255,255,255,.06); }
 #policeTensionReportClose, #policeReportOk { display: block; min-width: 130px; margin: 16px auto 0; padding: 9px 14px; }
 /* Цветной край помогает отличить сторону защиты от атаки даже при похожих именах. */

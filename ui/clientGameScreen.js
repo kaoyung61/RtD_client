@@ -780,15 +780,11 @@ export function drawRoomState(territoriesState, playersState) {
 
     //console.log(playersState);
     //update BossTocken and General Tocken
-    // Номер игрока не равен номеру места в тюрьме. Порядок партии связывает каждого с его ячейкой.
-    const playerOrder = activeGameState?.gameSettings?.playerOrder ?? [];
-    // playerSlotById — соответствие номера игрока его месту.
-    const playerSlotById = new Map(playerOrder.map((id, index) => [Number(id), index]));
+    // Сервер закрепляет ячейку за игроком на весь срок пребывания его фигур в тюрьме.
     // Для каждого игрока ищем его место в тюрьме и расставляем командиров с учётом ареста. Возвращать значение не
     // нужно.
-    playersState.forEach((player, playerIndex) => {
-        const playerSlot = playerSlotById.get(Number(player.id)) ?? playerIndex;
-        const slot = activeMapData?.prison?.slots?.[playerSlot];
+    playersState.forEach(player => {
+        const slot = activeMapData?.prison?.slots?.[player.prisonSlot - 1];
         // По списку арестов определяем, кого показывать за решёткой вместо обычной позиции.
         const prisoners = Array.isArray(player.prisoners) ? player.prisoners : [];
         // jailedGeneralIds — генералы, которых нужно учесть в тюрьме.
@@ -874,14 +870,10 @@ function drawPrisonMarkers(playersState = []) {
     }
     layer.replaceChildren();
 
-    // Место в тюрьме определяется очередью, поэтому игроку с большим личным номером не требуется отдельная
-    // дальняя ячейка.
-    const playerOrder = activeGameState?.gameSettings?.playerOrder ?? [];
-    const playerSlotById = new Map(playerOrder.map((id, index) => [Number(id), index]));
+    // Бандиты занимают ту же ячейку владельца, что и его командиры.
     // Для каждого игрока рисуем число арестованных бандитов на его месте в тюрьме. Изменения остаются на карте.
-    playersState.forEach((player, playerIndex) => {
-        const playerSlot = playerSlotById.get(Number(player.id)) ?? playerIndex;
-        const slot = prison?.slots?.[playerSlot];
+    playersState.forEach(player => {
+        const slot = prison?.slots?.[player.prisonSlot - 1];
         // Без позиции или без заключённых пустой кружок на карте только мешал бы.
         if (!slot?.bandits) return;
         // В count накапливаем число арестованных бандитов этого игрока. Для каждой группы возвращаем прежнюю сумму плюс
@@ -1561,7 +1553,7 @@ export function showPoliceTensionReport(tension) {
     // Сопоставляем порог облавы с уровнем до и после проверки. Тогда видно, сколько напряжения осталось набрать.
     const raidThreshold = Number(tension.raidThreshold) || 5;
     // В dice храним готовую разметку выпавших полицейских кубиков для окна отчёта.
-    const dice = renderBattleDice(policeDice);
+    const dice = policeDice.map(value => `<span class="policeDieResult">${Number(value)}</span>`).join("");
     const level = Number(tension.level ?? tension.currentLevel ?? 0);
     const levelBefore = Math.max(0, Number(tension.levelBefore) || 0);
     // levelChange — на сколько меняется напряжение.
@@ -1571,7 +1563,7 @@ export function showPoliceTensionReport(tension) {
     // Выбираем подпись для оставшихся очков или сообщаем, что облава уже началась.
     const pluralPoints = remaining === 1 ? "пункт" : remaining > 1 && remaining < 5 ? "пункта" : "пунктов";
     const nextRaidText = tension.raidTriggered
-        ? `Порог рейда: ${raidThreshold} · рейд начался`
+        ? `Порог рейда: ${raidThreshold} · ${tension.raid?.cancelled ? "рейд отменён" : "проверка места рейда"}`
         : `Порог рейда: ${raidThreshold} · осталось ${remaining} ${pluralPoints}`;
     // Показываем значения всех выпавших кубиков. При нападении на полицию важен и второй.
     const diceResultText = policeDice.length === 2
@@ -1586,10 +1578,24 @@ export function showPoliceTensionReport(tension) {
             : `Атаки не было.\nПолиция: на кубике выпало ${tension.die}.\nУровень полиции не уменьшается.`;
     // Если началась облава, сообщаем, куда пришла полиция и чем это закончилось для гарнизона.
     const raid = tension.raid;
+    const raidDice = raid?.districtRoll != null && raid?.territoryRoll != null
+        ? [
+            { label: "Район", value: raid.districtRoll, rolls: raid.districtRolls },
+            { label: "Территория", value: raid.territoryRoll, rolls: raid.territoryRolls }
+        ].map(({ label, value, rolls }) => `<span class="policeRaidDie"><small>${label} · D10</small><strong class="policeDieResult">${Number(value)}</strong>${rolls?.length > 1 ? `<small>Броски: ${rolls.map(Number).join(" → ")}</small>` : ""}</span>`).join("")
+        : "";
     const raidMessage = tension.raidTriggered
-        ? raid?.territoryID !== undefined
-            ? `Порог ${raidThreshold} достигнут. Полиция проводит рейд на территории ${raid.territoryID}.`
-            : "Порог достигнут. Полиция проводит рейд, но территорию определить не удалось."
+        ? raid?.cancelled
+            ? "Выпало 10. Полиция не приходит."
+            : raid?.error
+                ? raid.error === "attackTerritoryUnknown"
+                    ? "Выпало 9, но территория вызвавшей облаву атаки неизвестна."
+                    : "Порог достигнут. Территорию рейда определить не удалось."
+                : raid?.territoryID !== undefined
+                    ? raid.attackTarget
+                        ? `Выпало 9. Полиция приходит на территорию атаки ${raid.territoryID}.`
+                        : `Полиция проводит рейд на территории ${raid.territoryID}.`
+                    : "Порог достигнут. Территорию рейда определить не удалось."
         : "";
     // Окно полиции показывает старое и новое напряжение, знак изменения, выпавшие значения, сведения о рейде и
     // остаток до следующего.
@@ -1598,6 +1604,7 @@ export function showPoliceTensionReport(tension) {
         <p class="policeNextRaid">${nextRaidText}</p>
         <p class="policeTensionReason">${reason}</p>
         ${dice ? `<div class="policeDiceResults">${dice}</div>` : ""}
+        ${raidDice ? `<div class="policeRaidDice">${raidDice}</div>` : ""}
         ${raidMessage ? `<p class="policeTensionRule">${raidMessage}</p>` : ""}
         <button type="button" id="policeTensionReportClose">Продолжить</button>`;
     // По завершении просмотра убирает отчёт полиции и затемнение. Значение не возвращает.
@@ -1611,93 +1618,6 @@ export function showPoliceTensionReport(tension) {
     modal.querySelector("#policeTensionReportClose").addEventListener("click", close);
     document.body.append(overlay, modal);
 }
-
-// При показе отчёта вращает кубик полиции и останавливает его на значении, полученном от сервера. После
-// завершения не передаёт вызывающему коду отдельного результата.
-async function animatePoliceTensionDie(modal, result, index = 0) {
-    // В cube находим кубик отчёта полиции с нужным порядковым номером для анимации.
-    const cube = modal.querySelector(`.policeDiceResults .battleDieSlot[data-die-index="${index}"] .battleDieCube`);
-    // Если игрок уже закрыл окно, летящий кубик больше не нужен.
-    if (!cube || !modal.isConnected) return;
-    // Измеряем исходную ячейку, чтобы после броска вернуть копию точно на её место.
-    const bounds = cube.getBoundingClientRect();
-    // В clone помещаем копию кубика со всеми гранями, чтобы двигать её отдельно от оригинала.
-    const clone = cube.cloneNode(true);
-    // Анимируем отдельную копию. Тогда подписи в отчёте не сдвинутся вслед за кубиком.
-    const wrapper = document.createElement("div");
-    // Задаём положение и размер временной области для анимации кубика, чтобы она не меняла раскладку окна.
-    Object.assign(wrapper.style, {
-        position: "fixed", zIndex: "6002", left: `${bounds.left}px`, top: `${bounds.top}px`,
-        width: `${bounds.width}px`, height: `${bounds.height}px`, perspective: "700px", pointerEvents: "none"
-    });
-    // Стили копии кубика меняем отдельно от оригинала, который останется на своём месте в отчёте.
-    Object.assign(clone.style, {
-        position: "absolute", left: "0", top: "0", width: "100%", height: "100%",
-        visibility: "visible"
-    });
-    clone.style.setProperty("--battle-die-size", `${bounds.width}px`);
-    cube.style.visibility = "hidden";
-    wrapper.append(clone);
-    document.body.append(wrapper);
-
-    // Координаты отсчитываем от центра ячейки с учётом размеров окна.
-    const viewportWidth = window.innerWidth;
-    // viewportHeight — доступное место в окне браузера.
-    const viewportHeight = window.innerHeight;
-    const centerX = bounds.left + bounds.width / 2;
-    const centerY = bounds.top + bounds.height / 2;
-    // Кубик влетает из середины нижнего края экрана.
-    const startX = viewportWidth / 2 - centerX;
-    const startY = viewportHeight + bounds.height - centerY;
-    // Случайное место приземления находится между 10 и 90 процентами ширины и высоты, подальше от границы.
-    const landingX = viewportWidth * (.1 + Math.random() * .8);
-    const landingY = viewportHeight * (.1 + Math.random() * .8);
-    // Из точки приземления вычитаем исходный центр. Получаем сдвиг, который нужно показать на экране.
-    const dx = landingX - centerX;
-    // dy — сдвиг между центрами двух элементов.
-    const dy = landingY - centerY;
-    // Случайное вращение разнообразит путь. Выпавшее число оно изменить не может.
-    const spinX = Math.random() * 360 - 180;
-    // spinY — угол вращения кубика вокруг одной оси.
-    const spinY = Math.random() * 360 - 180;
-    // spinZ — угол вращения кубика вокруг одной оси.
-    const spinZ = Math.random() * 360 - 180;
-    // Конечный поворот определяется гранью из ответа сервера. Готовим позы полёта, приземления и возврата.
-    const face = diceFaceRotation(result);
-    // start — начальная точка или исходное значение.
-    const start = `translate3d(${startX}px,${startY}px,0) rotateX(45deg) rotateY(45deg) rotateZ(45deg)`;
-    const middle = `translate3d(${startX + dx / 2}px,${startY + dy / 2}px,0) rotateX(${spinX}deg) rotateY(${spinY}deg) rotateZ(${spinZ}deg)`;
-    const landing = `translate3d(${dx}px,${dy}px,0)`;
-    // finalRotation — поворот нужной гранью к зрителю.
-    const finalRotation = `rotateX(${face.x}deg) rotateY(${face.y}deg) rotateZ(${face.z}deg)`;
-    // Для очередного шага анимации возвращает обещание, которое выполнится через указанное число миллисекунд.
-    // При создании ожидания вызываем setTimeout с аргументом resolve. Результат обработчика не используется.
-    const pause = duration => new Promise(resolve => window.setTimeout(resolve, duration));
-
-    try {
-        // Между частями анимации проверяем, открыт ли ещё отчёт.
-        await clone.animate([{ transform: start }, { transform: middle }], { duration: 200, easing: "linear", fill: "forwards" }).finished.catch(() => undefined);
-        if (!modal.isConnected) return;
-        await clone.animate([{ transform: middle }, { transform: `${landing} ${finalRotation}` }], { duration: 200, easing: "linear", fill: "forwards" }).finished.catch(() => undefined);
-        // Даём секунду прочитать результат в точке падения, затем возвращаем кубик к подписи.
-        await pause(1000);
-        if (!modal.isConnected) return;
-        await clone.animate([
-            { transform: `${landing} ${finalRotation}`, offset: 0 },
-            // В промежуточном кадре кубик проходит половину смещения по обеим осям и уже показывает нужную грань.
-            { transform: `translate3d(${dx / 2}px,${dy / 2}px,0) ${finalRotation}`, offset: .5 },
-            { transform: finalRotation, offset: 1 }
-        ], { duration: 200, easing: "linear", fill: "forwards" }).finished.catch(() => undefined);
-    } finally {
-        wrapper.remove();
-        // Когда копия больше не нужна, снова показываем исходный кубик, если окно ещё на странице.
-        if (cube.isConnected) cube.style.visibility = "";
-    }
-}
-
-
-
-
 
 // При расчёте баланса показывает игроку доходы, расходы на отряд и итоговую сумму. Значение не возвращает.
 export function showBalanceWindow(gotMoneyInfo) {
